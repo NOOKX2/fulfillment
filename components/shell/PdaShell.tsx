@@ -6,12 +6,13 @@ import { Suspense, type ReactNode } from "react";
 import { SoundToggle } from "../scan/SoundToggle";
 import { Hydrated } from "./Hydrated";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ProfileMenu } from "./ProfileMenu";
 import { useT } from "@/lib/i18n/useT";
 
+/** QC first, then warehouse scan (count + putaway). Receive/dock-count is not a PDA first step. */
 const TABS = [
-  { href: "/pda/receive", icon: "▼", th: "รับ", en: "Receive" },
   { href: "/pda/qc", icon: "✔", th: "QC", en: "QC" },
-  { href: "/pda/putaway", icon: "⇥", th: "จัดเก็บ", en: "Putaway" },
+  { href: "/pda/putaway", icon: "⇥", th: "เข้าคลัง", en: "In-stock" },
   { href: "/pda/pick", icon: "≋", th: "หยิบ", en: "Pick" },
   { href: "/pda/returns", icon: "↩", th: "คืน", en: "Returns" },
 ];
@@ -22,7 +23,7 @@ function BottomBar() {
   return (
     <nav
       aria-label="PDA"
-      className="sticky bottom-0 z-10 grid grid-cols-5 border-t border-silver-metal/40 bg-ink"
+      className="sticky bottom-0 z-30 grid shrink-0 grid-cols-5 border-t border-silver-metal/40 bg-ink"
     >
       <Link
         href="/pda"
@@ -55,20 +56,21 @@ function BottomBar() {
 export function PdaShell({ children }: { children: ReactNode }) {
   const { t, tr } = useT();
   return (
-    <div className="on-ink mx-auto flex min-h-screen w-full max-w-md flex-col bg-ink text-white">
+    <div className="on-ink mx-auto flex h-dvh min-h-0 w-full max-w-md flex-col overflow-hidden bg-ink text-white">
       <a href="#main" className="skip-link">
         {tr("ข้ามไปยังเนื้อหา", "Skip to content")}
       </a>
-      <header className="flex items-center justify-between gap-2 border-b border-silver-metal/30 px-4 py-3">
+      <header className="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-2 border-b border-silver-metal/30 bg-ink px-4 py-3">
         <Link href="/pda" className="text-base font-bold">
           <span className="text-gold">◆</span> PDA
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <SoundToggle onDark />
           <LanguageSwitcher onDark />
+          <ProfileMenu variant="pda" onDark />
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="flex-1 px-4 py-4 outline-none">
+      <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none">
         <Hydrated>{children}</Hydrated>
         <div className="mt-6 text-center">
           <Link href="/console" className="text-sm text-gold underline underline-offset-2">

@@ -9,12 +9,12 @@ import { Card, PageHeader, ProgressBar } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/form";
-import { binCapacityFor } from "@/lib/domain/core";
 import { skuLabel } from "@/lib/domain/format";
 import type { Bin, ZoneType } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
 import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
+import { WarehouseMap, binFillStats } from "./WarehouseMap";
 
 const ZONE_LABEL: Record<ZoneType, { th: string; en: string }> = {
   receiving: { th: "รับสินค้า", en: "Receiving" },
@@ -41,8 +41,17 @@ export function Locations() {
   const { tr, lang } = useT();
   const params = useSearchParams();
   const data = useWms((s) => s.data);
+  const [view, setView] = useState<"map" | "list">("map");
   const [zone, setZone] = useState<ZoneType | "all">("all");
   const [q, setQ] = useState(params.get("bin") ?? "");
+  const highlightBinIds = useMemo(
+    () =>
+      (params.get("highlight") ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [params],
+  );
   const [openId, setOpenId] = useState<string | null>(null);
   const [bindSku, setBindSku] = useState("");
 
@@ -71,7 +80,6 @@ export function Locations() {
       key: "ergo",
       header: tr("ระดับชั้น", "Level"),
       cell: (b) => {
-        // Level number comes from the location code (zone-aisle-rack-LEVEL-bin).
         const level = b.path.split("-")[3] ?? b.shelf;
         const tag = ERGO_TAG[b.ergonomics];
         return (
@@ -93,13 +101,8 @@ export function Locations() {
       key: "load",
       header: tr("ความจุที่ใช้", "Capacity used"),
       cell: (b) => {
-        // used / capacity are both in units of the bin's main SKU (bound SKU, else the biggest stock line).
-        const rows = data.stock.filter((r) => r.binId === b.id && r.qty > 0);
-        const used = rows.reduce((n, r) => n + r.qty, 0);
-        const main =
-          boundOf(b) ??
-          data.skus.find((k) => k.id === [...rows].sort((x, y) => y.qty - x.qty)[0]?.skuId);
-        if (!main) {
+        const fill = binFillStats(data, b);
+        if (fill.capacity === 0) {
           return (
             <div className="flex w-36 items-center gap-2">
               <div className="flex-1">
@@ -109,16 +112,13 @@ export function Locations() {
             </div>
           );
         }
-        const capacity = Math.max(used + binCapacityFor(data, b, main), 1);
-        const shown = Math.min(used, capacity);
-        const pct = Math.min(100, Math.max(0, (shown / capacity) * 100));
         return (
-          <div className="flex w-36 items-center gap-2" title={`${Math.round(pct)}%`}>
+          <div className="flex w-36 items-center gap-2" title={`${Math.round(fill.pct)}%`}>
             <div className="flex-1">
-              <ProgressBar value={pct} max={100} />
+              <ProgressBar value={fill.pct} max={100} />
             </div>
             <span className="w-14 text-right text-xs tabular-nums">
-              {shown} / {capacity}
+              {fill.used} / {fill.capacity}
             </span>
           </div>
         );
@@ -135,7 +135,14 @@ export function Locations() {
     {
       key: "flags",
       header: tr("ป้ายบาร์โค้ด", "Label"),
-      cell: (b) => (b.labelPrinted ? <Badge tone="solid" icon="✓">{tr("พิมพ์แล้ว", "Printed")}</Badge> : <Badge tone="dashed">{tr("ยังไม่พิมพ์", "Not printed")}</Badge>),
+      cell: (b) =>
+        b.labelPrinted ? (
+          <Badge tone="solid" icon="✓">
+            {tr("พิมพ์แล้ว", "Printed")}
+          </Badge>
+        ) : (
+          <Badge tone="dashed">{tr("ยังไม่พิมพ์", "Not printed")}</Badge>
+        ),
     },
     {
       key: "act",
@@ -155,9 +162,31 @@ export function Locations() {
       <PageHeader
         title={tr("ผังตำแหน่งจัดเก็บ", "Location map")}
         subtitle={tr(
-          "โซน → ทางเดิน → แร็ค → ชั้น → ช่อง (Bin) พร้อมระดับชั้นสำหรับการหยิบและการผูกช่องกับสินค้า",
-          "Zone → aisle → rack → shelf → bin, with ergonomic level for picking and SKU bindings.",
+          "ดูสต็อกตามช่องบนแผนภาพ (หน้าหยิบ / จัดเก็บ) – คลิกช่องเพื่อดูสินค้า ผูก SKU หรือพิมพ์ป้าย · โซนรับของ/กักกันอยู่ในโซนพิเศษ",
+          "See stock by bin on the map (pick face / storage) - click a bin for contents, binding, or labels. Receiving/quarantine live under Special areas.",
         )}
+        actions={
+          <div className="inline-flex rounded-control border border-ink p-0.5" role="group" aria-label={tr("มุมมอง", "View")}>
+            <button
+              type="button"
+              onClick={() => setView("map")}
+              className={`min-h-9 rounded-control px-3 text-sm font-semibold ${
+                view === "map" ? "bg-gold text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {tr("แผนภาพ", "Map")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className={`min-h-9 rounded-control px-3 text-sm font-semibold ${
+                view === "list" ? "bg-gold text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {tr("ตาราง", "List")}
+            </button>
+          </div>
+        }
       />
       <Card className="mb-4 flex flex-wrap items-end gap-3">
         <Field label={tr("โซน", "Zone")}>
@@ -177,13 +206,23 @@ export function Locations() {
           {bins.length} / {data.bins.length} {tr("ช่อง", "bins")}
         </div>
       </Card>
-      <DataTable
-        dense
-        columns={cols}
-        rows={bins}
-        rowKey={(b) => b.id}
-        empty={tr("ไม่พบตำแหน่ง", "No locations found")}
-      />
+
+      {view === "map" ? (
+        <WarehouseMap
+          data={data}
+          bins={bins}
+          onOpen={setOpenId}
+          highlightBinIds={highlightBinIds}
+        />
+      ) : (
+        <DataTable
+          dense
+          columns={cols}
+          rows={bins}
+          rowKey={(b) => b.id}
+          empty={tr("ไม่พบตำแหน่ง", "No locations found")}
+        />
+      )}
 
       <Dialog
         open={!!open}
@@ -196,7 +235,9 @@ export function Locations() {
                 variant="secondary"
                 onClick={() => actions.setBinFlag(open.id, { labelPrinted: !open.labelPrinted })}
               >
-                {open.labelPrinted ? tr("ยกเลิกสถานะพิมพ์ป้าย", "Unmark label") : tr("ทำเครื่องหมายว่าพิมพ์ป้ายแล้ว", "Mark label printed")}
+                {open.labelPrinted
+                  ? tr("ยกเลิกสถานะพิมพ์ป้าย", "Unmark label")
+                  : tr("ทำเครื่องหมายว่าพิมพ์ป้ายแล้ว", "Mark label printed")}
               </Button>
               <Button variant="secondary" onClick={() => actions.setBinFlag(open.id, { active: !open.active })}>
                 {open.active ? tr("ปิดใช้ช่องนี้", "Deactivate bin") : tr("เปิดใช้ช่องนี้", "Activate bin")}

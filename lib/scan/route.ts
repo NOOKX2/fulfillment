@@ -9,7 +9,8 @@ export function routeForScan(s: AppState, raw: string): string | null {
   switch (p.kind) {
     case "asn": {
       const a = s.asns.find((x) => x.asnNo.toLowerCase() === v || x.id.toLowerCase() === v);
-      return a ? `/console/inbound/asn/${a.id}` : null;
+      if (!a) return null;
+      return a.qcApproved ? `/console/putaway/asn/${a.id}` : `/console/inbound/asn/${a.id}`;
     }
     case "order": {
       const o = s.orders.find(

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardTitle, PageHeader } from "@/components/ui/Card";
@@ -53,9 +54,28 @@ export function Settings() {
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title={tr("ตั้งค่า", "Settings")}
-        subtitle={tr("ปรับค่าของเดโม: เสียง รอบตัดส่งของขนส่ง และสวิตช์จำลองความล้มเหลว", "Demo options: sound, carrier cut-off times and failure simulation.")}
+        title={tr("ตั้งค่าระบบ", "System settings")}
+        subtitle={tr(
+          "เสียง รอบตัดส่งขนส่ง และสวิตช์จำลอง — ไม่ใช่ที่ตั้งสินค้าหรือโซนเก็บ",
+          "Sound, carrier cut-offs and demo switches - not product or storage rules",
+        )}
       />
+
+      <Card className="mb-4">
+        <CardTitle>{tr("ข้อมูลคลัง", "Warehouse data")}</CardTitle>
+        <p className="mb-3 text-sm text-muted">
+          {tr(
+            "กติกาโซนเก็บ แบรนด์/ประเภท และรายการสินค้า อยู่หน้าเดียวในเมนูข้อมูลคลัง",
+            "Storage rules, brands/categories, and products are one page under Warehouse data",
+          )}
+        </p>
+        <Link
+          href="/console/products"
+          className="inline-flex min-h-11 items-center rounded-control bg-gold px-4 text-sm font-semibold text-ink hover:brightness-95"
+        >
+          {tr("ไปที่เก็บสินค้า →", "Go to product locations →")}
+        </Link>
+      </Card>
 
       <Card className="mb-4">
         <CardTitle>{tr("การแจ้งเตือนสแกน", "Scan feedback")}</CardTitle>

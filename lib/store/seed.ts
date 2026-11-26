@@ -7,11 +7,14 @@ import { assignPickSeq } from "../domain/routing";
 import type {
   AppState,
   Bin,
+  Brand,
+  Category,
   Dims,
   Ergonomics,
   ID,
   LocationNode,
   Sku,
+  StoragePolicy,
   Supplier,
   ZoneType,
 } from "../domain/types";
@@ -119,25 +122,52 @@ interface ModelSpec {
   packClass: Sku["packClass"];
   velocity: Sku["velocity"];
   supplier: ID;
+  brand: ID;
+  category: ID;
   expiry?: number; // min shelf life days when the SKU tracks lot + expiry
 }
+
+const BRANDS: Brand[] = [
+  { id: "brand-apparel", code: "SIAM", name: { th: "สยามเบสิกส์", en: "Siam Basics" } },
+  { id: "brand-foot", code: "THAI-FT", name: { th: "ไทยฟุต", en: "Thai Foot" } },
+  { id: "brand-home", code: "HOME", name: { th: "โฮมแวร์", en: "Homeware Co" } },
+  { id: "brand-beauty", code: "BHS", name: { th: "บิวตี้เฮลท์", en: "Beauty Health" } },
+];
+
+const CATEGORIES: Category[] = [
+  { id: "cat-apparel", code: "APPAREL", name: { th: "เสื้อผ้า/แอคเซสเซอรี", en: "Apparel & accessories" } },
+  { id: "cat-footwear", code: "FOOTWEAR", name: { th: "รองเท้า", en: "Footwear" } },
+  { id: "cat-hardgoods", code: "HARDGOODS", name: { th: "ฮาร์ดกู้ดส์", en: "Hardgoods" } },
+  { id: "cat-beauty", code: "BEAUTY", name: { th: "บิวตี้/อาหารเสริม", en: "Beauty & wellness" } },
+];
+
+const STORAGE_POLICIES: StoragePolicy[] = [
+  // Beauty → storage zone B (keep away from pickface overcrowding)
+  { id: "pol-beauty", brandId: "brand-beauty", categoryId: "cat-beauty", preferredZones: ["B"], priority: 10 },
+  // Apparel brand → pickface A
+  { id: "pol-apparel", brandId: "brand-apparel", preferredZones: ["A"], priority: 5 },
+  // Footwear → storage B aisle 02
+  { id: "pol-footwear", categoryId: "cat-footwear", preferredZones: ["B"], preferredAisles: ["02"], priority: 5 },
+  // Hardgoods → storage B
+  { id: "pol-hard", categoryId: "cat-hardgoods", preferredZones: ["B"], priority: 1 },
+];
 
 const BLK: [string, string] = ["ดำ", "Black"];
 const WHT: [string, string] = ["ขาว", "White"];
 
 const MODELS: ModelSpec[] = [
-  { model: "TEE-001", nameTh: "เสื้อยืดคอกลม", nameEn: "Basic Crew T-Shirt", variants: ["S", "M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "WHT", color: WHT, size }]), dims: { l: 25, w: 20, h: 3 }, weightG: 220, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1" },
-  { model: "HOO-001", nameTh: "ฮู้ดดี้ผ้าสำลี", nameEn: "Fleece Hoodie", variants: ["M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "GRY", color: ["เทา", "Gray"] as [string, string], size }]), dims: { l: 35, w: 28, h: 8 }, weightG: 650, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1" },
-  { model: "CAP-001", nameTh: "หมวกแก๊ป", nameEn: "Baseball Cap", variants: [{ key: "BLK", color: BLK }, { key: "NVY", color: ["กรมท่า", "Navy"] as [string, string] }], dims: { l: 25, w: 20, h: 12 }, weightG: 120, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2" },
-  { model: "SOC-001", nameTh: "ถุงเท้า 3 คู่", nameEn: "Socks 3-pack", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 20, w: 12, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1" },
-  { model: "MUG-001", nameTh: "แก้วเซรามิก", nameEn: "Ceramic Mug", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 12, w: 12, h: 11 }, weightG: 380, sizeClass: "M", packClass: "box", velocity: "C", supplier: "sup-3" },
-  { model: "BTL-001", nameTh: "กระบอกน้ำสแตนเลส", nameEn: "Steel Bottle", variants: [{ key: "SLV", color: ["เงิน", "Silver"] as [string, string] }, { key: "BLK", color: BLK }], dims: { l: 28, w: 8, h: 8 }, weightG: 420, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3" },
-  { model: "SHO-001", nameTh: "รองเท้าผ้าใบ", nameEn: "Canvas Sneaker", variants: ["40", "42"].flatMap((size) => [{ key: "WHT", color: WHT, size }, { key: "BLK", color: BLK, size }]), dims: { l: 33, w: 22, h: 13 }, weightG: 850, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-2" },
-  { model: "SRM-001", nameTh: "เซรั่มบำรุงผิว 30 มล.", nameEn: "Face Serum 30 ml", variants: [{}], dims: { l: 12, w: 5, h: 5 }, weightG: 110, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-4", expiry: 90 },
-  { model: "SUN-001", nameTh: "กันแดด SPF50", nameEn: "Sunscreen SPF50", variants: [{}], dims: { l: 15, w: 5, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-4", expiry: 90 },
-  { model: "BAR-001", nameTh: "โปรตีนบาร์ (กล่อง 12)", nameEn: "Protein Bar (box of 12)", variants: [{}], dims: { l: 25, w: 15, h: 8 }, weightG: 800, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-4", expiry: 60 },
-  { model: "BAG-001", nameTh: "กระเป๋าผ้า", nameEn: "Canvas Tote Bag", variants: [{}], dims: { l: 30, w: 25, h: 4 }, weightG: 180, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2" },
-  { model: "PWR-001", nameTh: "พาวเวอร์แบงค์ 10000 mAh", nameEn: "Power Bank 10000 mAh", variants: [{}], dims: { l: 15, w: 8, h: 3 }, weightG: 240, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3" },
+  { model: "TEE-001", nameTh: "เสื้อยืดคอกลม", nameEn: "Basic Crew T-Shirt", variants: ["S", "M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "WHT", color: WHT, size }]), dims: { l: 25, w: 20, h: 3 }, weightG: 220, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
+  { model: "HOO-001", nameTh: "ฮู้ดดี้ผ้าสำลี", nameEn: "Fleece Hoodie", variants: ["M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "GRY", color: ["เทา", "Gray"] as [string, string], size }]), dims: { l: 35, w: 28, h: 8 }, weightG: 650, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
+  { model: "CAP-001", nameTh: "หมวกแก๊ป", nameEn: "Baseball Cap", variants: [{ key: "BLK", color: BLK }, { key: "NVY", color: ["กรมท่า", "Navy"] as [string, string] }], dims: { l: 25, w: 20, h: 12 }, weightG: 120, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2", brand: "brand-apparel", category: "cat-apparel" },
+  { model: "SOC-001", nameTh: "ถุงเท้า 3 คู่", nameEn: "Socks 3-pack", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 20, w: 12, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
+  { model: "MUG-001", nameTh: "แก้วเซรามิก", nameEn: "Ceramic Mug", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 12, w: 12, h: 11 }, weightG: 380, sizeClass: "M", packClass: "box", velocity: "C", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
+  { model: "BTL-001", nameTh: "กระบอกน้ำสแตนเลส", nameEn: "Steel Bottle", variants: [{ key: "SLV", color: ["เงิน", "Silver"] as [string, string] }, { key: "BLK", color: BLK }], dims: { l: 28, w: 8, h: 8 }, weightG: 420, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
+  { model: "SHO-001", nameTh: "รองเท้าผ้าใบ", nameEn: "Canvas Sneaker", variants: ["40", "42"].flatMap((size) => [{ key: "WHT", color: WHT, size }, { key: "BLK", color: BLK, size }]), dims: { l: 33, w: 22, h: 13 }, weightG: 850, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-2", brand: "brand-foot", category: "cat-footwear" },
+  { model: "SRM-001", nameTh: "เซรั่มบำรุงผิว 30 มล.", nameEn: "Face Serum 30 ml", variants: [{}], dims: { l: 12, w: 5, h: 5 }, weightG: 110, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 90 },
+  { model: "SUN-001", nameTh: "กันแดด SPF50", nameEn: "Sunscreen SPF50", variants: [{}], dims: { l: 15, w: 5, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 90 },
+  { model: "BAR-001", nameTh: "โปรตีนบาร์ (กล่อง 12)", nameEn: "Protein Bar (box of 12)", variants: [{}], dims: { l: 25, w: 15, h: 8 }, weightG: 800, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 60 },
+  { model: "BAG-001", nameTh: "กระเป๋าผ้า", nameEn: "Canvas Tote Bag", variants: [{}], dims: { l: 30, w: 25, h: 4 }, weightG: 180, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2", brand: "brand-apparel", category: "cat-apparel" },
+  { model: "PWR-001", nameTh: "พาวเวอร์แบงค์ 10000 mAh", nameEn: "Power Bank 10000 mAh", variants: [{}], dims: { l: 15, w: 8, h: 3 }, weightG: 240, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
 ];
 
 function buildSkus(s: AppState): void {
@@ -163,6 +193,12 @@ function buildSkus(s: AppState): void {
         tracksExpiry: !!m.expiry,
         minShelfLifeDays: m.expiry,
         supplierId: m.supplier,
+        brandId: m.brand,
+        categoryId: m.category,
+        location: m.category === "cat-apparel" ? "A" : "B",
+        minQty: m.velocity === "A" ? 10 : m.velocity === "B" ? 5 : 2,
+        maxQty: m.velocity === "A" ? 120 : m.velocity === "B" ? 60 : 30,
+        active: true,
       });
     }
   }
@@ -329,6 +365,9 @@ export function buildSeed(now: string, lang: AppState["settings"]["lang"] = "th"
   s.settings.lang = lang;
   s.settings.carriers = structuredClone(DEFAULT_CARRIERS);
   s.suppliers = structuredClone(SUPPLIERS);
+  s.brands = structuredClone(BRANDS);
+  s.categories = structuredClone(CATEGORIES);
+  s.storagePolicies = structuredClone(STORAGE_POLICIES);
   buildLocations(s);
   buildSkus(s);
   seedStock(s, ctx, date);

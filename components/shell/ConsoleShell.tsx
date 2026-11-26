@@ -2,17 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ScanInput } from "../scan/ScanInput";
 import { SoundToggle } from "../scan/SoundToggle";
 import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
 import { Hydrated } from "./Hydrated";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ProfileMenu } from "./ProfileMenu";
 import { routeForScan } from "@/lib/scan/route";
 import { useT } from "@/lib/i18n/useT";
 import type { DictKey } from "@/lib/i18n/th";
-import { actions } from "@/lib/store/actions";
 import { getData, useWms } from "@/lib/store/store";
 import { useUi } from "@/lib/store/ui";
 
@@ -30,9 +29,7 @@ const NAV: NavGroup[] = [
   { key: "nav.group.system", items: [{ href: "/console", key: "nav.dashboard", icon: "◆" }] },
   {
     key: "nav.group.inbound",
-    items: [
-      { href: "/console/inbound", key: "nav.inbound", icon: "▼" },
-    ],
+    items: [{ href: "/console/inbound/qc", key: "nav.qc", icon: "✓" }],
   },
   {
     key: "nav.group.putaway",
@@ -67,6 +64,10 @@ const NAV: NavGroup[] = [
   },
   { key: "nav.group.returns", items: [{ href: "/console/returns", key: "nav.returns", icon: "↩" }] },
   {
+    key: "nav.group.master",
+    items: [{ href: "/console/products", key: "nav.storageRules", icon: "⌂" }],
+  },
+  {
     key: "nav.group.system",
     items: [
       { href: "/console/dev/barcodes", key: "nav.barcodes", icon: "▮" },
@@ -79,11 +80,14 @@ function Sidebar() {
   const pathname = usePathname();
   const { t } = useT();
   const all = NAV.flatMap((g) => g.items.map((i) => i.href));
-  // Longest matching href wins so /console/inbound/qc does not also light up /console/inbound.
-  const activeHref =
-    all
-      .filter((h) => pathname === h || (h !== "/console" && pathname.startsWith(`${h}/`)))
-      .sort((a, b) => b.length - a.length)[0] ?? "/console";
+  // Longest matching href wins. QC ASN under QC; putaway ASN under warehouse scan.
+  const activeHref = pathname.startsWith("/console/inbound/asn") || pathname.startsWith("/console/inbound/qc")
+    ? "/console/inbound/qc"
+    : pathname.startsWith("/console/putaway")
+      ? "/console/putaway"
+      : (all
+          .filter((h) => pathname === h || (h !== "/console" && pathname.startsWith(`${h}/`)))
+          .sort((a, b) => b.length - a.length)[0] ?? "/console");
   return (
     <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-6">
       {NAV.map((g, gi) => (
@@ -126,7 +130,6 @@ function Topbar() {
   const router = useRouter();
   const { t, tr } = useT();
   const queued = useWms((s) => s.data.outbox.filter((o) => o.status !== "sent").length);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const onScan = (raw: string) => {
     const dest = routeForScan(getData(), raw);
@@ -139,7 +142,7 @@ function Topbar() {
   };
 
   return (
-    <header className="no-print flex flex-wrap items-center gap-3 border-b border-silver-metal bg-white px-4 py-2">
+    <header className="no-print sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-3 border-b border-silver-metal bg-white px-4 py-2">
       <div className="min-w-60 flex-1">
         <ScanInput
           onScan={onScan}
@@ -163,28 +166,7 @@ function Topbar() {
       >
         📟 {t("mode.pda")}
       </Link>
-      {confirmReset ? (
-        <span className="flex items-center gap-2 text-sm">
-          {t("common.resetDemoConfirm")}
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => {
-              actions.resetDemo();
-              setConfirmReset(false);
-            }}
-          >
-            {t("common.confirm")}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setConfirmReset(false)}>
-            {t("common.cancel")}
-          </Button>
-        </span>
-      ) : (
-        <Button variant="ghost" size="sm" onClick={() => setConfirmReset(true)}>
-          ↺ {t("common.resetDemo")}
-        </Button>
-      )}
+      <ProfileMenu variant="console" />
     </header>
   );
 }
@@ -192,11 +174,11 @@ function Topbar() {
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const { t, tr } = useT();
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-dvh min-h-0 overflow-hidden">
       <a href="#main" className="skip-link no-print">
         {tr("ข้ามไปยังเนื้อหา", "Skip to content")}
       </a>
-      <aside className="on-ink no-print hidden w-64 shrink-0 flex-col bg-ink text-white md:flex">
+      <aside className="on-ink no-print hidden h-full w-64 shrink-0 flex-col overflow-y-auto bg-ink text-white md:flex">
         <div className="px-5 py-5">
           <div className="text-lg font-bold tracking-tight">
             <span className="text-gold">◆</span> {t("app.name")}
@@ -210,8 +192,8 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           <Sidebar />
         </Suspense>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <details className="on-ink no-print bg-ink text-white md:hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <details className="on-ink no-print shrink-0 bg-ink text-white md:hidden">
           <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-semibold">
             <span className="text-gold">◆</span> {t("app.name")} · ☰ {tr("เมนู", "Menu")}
           </summary>
@@ -222,7 +204,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           </Suspense>
         </details>
         <Topbar />
-        <main id="main" tabIndex={-1} className="flex-1 bg-white p-5 outline-none md:p-6">
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto bg-white p-5 outline-none md:p-6">
           <Hydrated>{children}</Hydrated>
         </main>
       </div>

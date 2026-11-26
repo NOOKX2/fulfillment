@@ -248,6 +248,104 @@ export function acknowledgeDiscrepancy(s: AppState, id: ID): Result<void> {
 
 /* ------------------------------ QC ------------------------------ */
 
+/**
+ * Stage ASN expected lines into the receiving dock as pending_qc so QC can
+ * check goods against the PO first - before warehouse scan / putaway.
+ * Idempotent: only stages the qty still missing from receipts.
+ */
+export function stageAsnForQc(
+  s: AppState,
+  ctx: Ctx,
+  input: { asnId: ID },
+): Result<{ stagedLines: number; stagedQty: number }> {
+  const asn = s.asns.find((a) => a.id === input.asnId);
+  if (!asn) return fail("ASN_NOT_FOUND");
+  if (asn.qcApproved) return fail("QC_ALREADY_DONE");
+  if (CLOSED.includes(asn.status)) return fail("ASN_CLOSED");
+
+  const bin = firstBinOfZone(s, "receiving");
+  if (!bin) return fail("NO_RECEIVING_BIN");
+
+  let stagedLines = 0;
+  let stagedQty = 0;
+
+  for (const line of asn.lines) {
+    if (line.expectedQty <= 0) continue;
+    const sku = skuById(s, line.skuId);
+    if (!sku) return fail("SKU_NOT_FOUND", line.skuId);
+
+    const already = s.receipts
+      .filter((r) => r.asnLineId === line.id)
+      .reduce((n, r) => n + r.qty, 0);
+    const need = line.expectedQty - already;
+    if (need <= 0) continue;
+
+    const lotNo =
+      line.lotNo ||
+      (sku.tracksLot ? `PO-${asn.asnNo}-${sku.code}` : "NA");
+    const expiryDate =
+      line.expiryDate || (sku.tracksExpiry ? ctx.now.slice(0, 10) : undefined);
+
+    if (asn.status === "expected") {
+      assertTransition("asn", asnMachine, asn.status, "receiving");
+      asn.status = "receiving";
+    }
+    if (!line.lotNo && lotNo !== "NA") line.lotNo = lotNo;
+    if (!line.expiryDate && expiryDate) line.expiryDate = expiryDate;
+    line.receivedQty = Math.max(line.receivedQty, already + need);
+
+    const open = s.receipts.find(
+      (x) =>
+        x.asnLineId === line.id &&
+        x.lotNo === lotNo &&
+        x.qcStatus === "pending" &&
+        x.qcDone === 0,
+    );
+    if (open) open.qty += need;
+    else {
+      s.receipts.push({
+        id: nextId(s, "grn"),
+        asnId: asn.id,
+        asnLineId: line.id,
+        skuId: sku.id,
+        lotNo,
+        expiryDate,
+        qty: need,
+        qcDone: 0,
+        receivedAt: ctx.now,
+        receivingBinId: bin.id,
+        qcStatus: "pending",
+      });
+    }
+
+    addStock(s, {
+      skuId: sku.id,
+      lotNo,
+      expiryDate,
+      receivedAt: ctx.now,
+      binId: bin.id,
+      status: "pending_qc",
+      qty: need,
+    });
+    pushLedger(s, ctx, {
+      type: "receive",
+      skuId: sku.id,
+      lotNo,
+      toBinId: bin.id,
+      toStatus: "pending_qc",
+      qty: need,
+      refType: "asn",
+      refId: asn.id,
+      note: "stage_for_qc",
+    });
+
+    stagedLines += 1;
+    stagedQty += need;
+  }
+
+  return ok({ stagedLines, stagedQty });
+}
+
 export function submitQc(
   s: AppState,
   ctx: Ctx,

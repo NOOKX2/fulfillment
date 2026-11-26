@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/Card";
@@ -10,31 +10,42 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Stepper } from "@/components/ui/Stepper";
 import { fmtDate, QcStatusBadge } from "@/components/features/inbound/qcCells";
+import { PoChecklistPrintButton } from "@/components/features/inbound/PoChecklistSheet";
 import { skuLabel } from "@/lib/domain/format";
-import type { QcCheckKey, ReceiptLine } from "@/lib/domain/types";
+import type { Asn, QcCheckKey, ReceiptLine } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
 import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
 
 const CHECKS: { key: QcCheckKey; th: string; en: string }[] = [
   { key: "packaging", th: "บรรจุภัณฑ์สมบูรณ์", en: "Packaging intact" },
-  { key: "label", th: "ฉลาก/บาร์โค้ดถูกต้อง", en: "Label / barcode correct" },
-  { key: "quantity", th: "จำนวนตรงตามที่นับ", en: "Quantity matches count" },
+  { key: "label", th: "ฉลาก/บาร์โค้ดตรงตาม PO", en: "Label / barcode matches PO" },
+  { key: "quantity", th: "รายการตรงตามใบ PO", en: "Lines match the PO" },
   { key: "damage", th: "ไม่มีรอยชำรุด", en: "No visible damage" },
   { key: "expiry", th: "วันหมดอายุเพียงพอ", en: "Enough shelf life" },
 ];
 
 const REASONS = [
   { code: "damaged", th: "ชำรุด/เสียหาย", en: "Damaged" },
-  { code: "label_wrong", th: "ฉลากผิด", en: "Wrong label" },
+  { code: "label_wrong", th: "ฉลากผิด / ไม่ตรง PO", en: "Wrong label / not on PO" },
   { code: "short_shelf_life", th: "อายุสินค้าสั้น", en: "Short shelf life" },
   { code: "suspect_fake", th: "สงสัยของไม่แท้", en: "Suspected counterfeit" },
   { code: "other", th: "อื่น ๆ", en: "Other" },
 ];
 
+function asnPending(a: Asn, receipts: ReceiptLine[]) {
+  return receipts.filter((r) => r.asnId === a.id && r.qty - r.qcDone > 0);
+}
+
+function asnFinished(a: Asn, receipts: ReceiptLine[]) {
+  return receipts.filter((r) => r.asnId === a.id && r.qty > 0 && r.qcDone >= r.qty);
+}
+
+/** PDA QC - first inbound step: check goods quality against the PO, then hand off to warehouse scan. */
 export function PdaQc() {
-  const { tr, lang } = useT();
+  const { tr, lang, l } = useT();
   const data = useWms((s) => s.data);
+  const router = useRouter();
   const asnFilter = useSearchParams().get("asn");
   const [openId, setOpenId] = useState<string | null>(null);
   const [inspect, setInspect] = useState(0);
@@ -49,41 +60,34 @@ export function PdaQc() {
   });
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
-  const [done, setDone] = useState<number | null>(null);
 
-  // QC only opens once the console has approved the receipt (ASN closed).
-  const approved = (asnId: string) => {
-    const st = data.asns.find((a) => a.id === asnId)?.status;
-    return st === "closed" || st === "closed_with_discrepancy";
-  };
-  const waitingApproval = data.receipts.filter(
-    (r) =>
-      r.qty - r.qcDone > 0 &&
-      !approved(r.asnId) &&
-      (!asnFilter || r.asnId === asnFilter),
-  ).length;
-  const queue = data.receipts.filter(
-    (r) =>
-      r.qty - r.qcDone > 0 &&
-      approved(r.asnId) &&
-      (!asnFilter || r.asnId === asnFilter),
+  const openAsns = useMemo(
+    () =>
+      data.asns
+        .filter((a) => !a.qcApproved)
+        .filter((a) => !asnFilter || a.id === asnFilter)
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+    [data.asns, asnFilter],
   );
-  // Lots fully inspected after console approval — show at the bottom like receive-done.
-  const finished = data.receipts.filter(
-    (r) =>
-      r.qty > 0 &&
-      r.qcDone >= r.qty &&
-      approved(r.asnId) &&
-      (!asnFilter || r.asnId === asnFilter),
-  );
+
   const filterAsn = asnFilter
     ? data.asns.find((a) => a.id === asnFilter)
     : undefined;
+
+  const activeAsn = filterAsn && !filterAsn.qcApproved ? filterAsn : undefined;
+  const queue = activeAsn ? asnPending(activeAsn, data.receipts) : [];
+  const finished = activeAsn ? asnFinished(activeAsn, data.receipts) : [];
+
   const receipt = data.receipts.find((r) => r.id === openId) ?? null;
   const remaining = receipt ? receipt.qty - receipt.qcDone : 0;
   const pass = inspect - hold - quarantine;
   const bad = hold + quarantine > 0;
   const valid = !!receipt && inspect > 0 && pass >= 0 && (!bad || !!reason);
+
+  const openAsn = (id: string) => {
+    actions.stageAsnForQc(id);
+    router.push(`/pda/qc?asn=${id}`);
+  };
 
   const openDialog = (r: ReceiptLine) => {
     setOpenId(r.id);
@@ -99,7 +103,6 @@ export function PdaQc() {
     });
     setReason("");
     setNote("");
-    setDone(null);
   };
 
   const submit = () => {
@@ -113,115 +116,175 @@ export function PdaQc() {
       reasonCode: bad ? reason : undefined,
       note: note.trim() || undefined,
     });
-    if (res.ok) setDone(res.data.putawayTasks);
+    if (res.ok) setOpenId(null);
   };
+
+  // ASN picker - QC is the first PDA stop for inbound goods.
+  if (!activeAsn) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-bold">
+          {tr("ตรวจคุณภาพตาม PO (QC)", "QC against PO")}
+        </h1>
+        <p className="text-sm text-silver-metal">
+          {tr(
+            "ขั้นแรก: เช็กของว่าตรงใบ PO และคุณภาพผ่าน ก่อนส่งฝ่ายสแกนเข้าคลัง",
+            "Step 1: check goods match the PO and pass quality, then hand off to warehouse scan.",
+          )}
+        </p>
+        {asnFilter && !filterAsn ? (
+          <p className="text-silver-metal">{tr("ไม่พบ ASN", "ASN not found")}</p>
+        ) : null}
+        {openAsns.length === 0 ? (
+          <p className="text-silver-metal">
+            {tr("ไม่มี ASN รอ QC", "No ASNs waiting for QC")} ·{" "}
+            <Link
+              href="/pda/putaway"
+              className="text-gold underline underline-offset-2"
+            >
+              {tr("ไปสแกนเข้าคลัง", "Go to warehouse scan")}
+            </Link>
+          </p>
+        ) : null}
+        <ul className="space-y-3">
+          {openAsns.map((a) => {
+            const po = data.pos.find((p) => p.id === a.poId);
+            const sup = data.suppliers.find((s) => s.id === a.supplierId);
+            const pending = asnPending(a, data.receipts).length;
+            const doneLots = asnFinished(a, data.receipts).length;
+            const exp = a.lines.reduce((n, ln) => n + ln.expectedQty, 0);
+            return (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => openAsn(a.id)}
+                  className="block w-full rounded-lg border border-silver-metal/50 p-4 text-left hover:border-gold"
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="font-mono text-lg font-bold">{a.asnNo}</span>
+                    <Badge tone={pending > 0 || doneLots === 0 ? "outline" : "solid"}>
+                      {pending > 0
+                        ? tr(`รอตรวจ ${pending} ล็อต`, `${pending} lots left`)
+                        : doneLots > 0
+                          ? tr("ตรวจครบ · รออนุมัติ", "Done · await approve")
+                          : tr("เริ่มตรวจตาม PO", "Start PO check")}
+                    </Badge>
+                  </div>
+                  <div className="mb-1 text-sm text-silver-metal">
+                    PO {po?.poNo ?? "-"} · {sup ? l(sup.name) : "-"}
+                    {a.dockDoor ? ` · ${tr("ประตู", "dock")} ${a.dockDoor}` : ""}
+                  </div>
+                  <div className="text-sm tabular-nums text-silver-metal">
+                    {tr("ตาม PO", "PO")} {exp} {tr("ชิ้น", "pcs")} · {a.lines.length}{" "}
+                    {tr("รายการ", "lines")}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+
+  const po = data.pos.find((p) => p.id === activeAsn.poId);
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">
-        {tr("ตรวจคุณภาพ (QC)", "Quality control (QC)")}
-      </h1>
-      <p className="text-sm text-silver-metal">
-        {tr(
-          "สินค้าขายไม่ได้จนกว่าจะผ่าน QC: ที่ผ่านจะสร้างงานจัดเก็บ ที่ไม่ผ่านจะถูกพักหรือกักกัน",
-          "Stock cannot be sold until it passes QC. Passed units create putaway tasks; failed units go to hold or quarantine.",
-        )}
-      </p>
-      {filterAsn ? (
-        <p className="text-sm">
-          {tr("กรองเฉพาะ", "Filtered to")}{" "}
-          <b className="font-mono">{filterAsn.asnNo}</b> ·{" "}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
           <Link
             href="/pda/qc"
-            className="text-gold underline underline-offset-2"
+            className="mb-1 inline-block text-sm text-gold underline underline-offset-2"
           >
-            {tr("ดูทั้งหมด", "Show all")}
+            ← {tr("คิว QC ทั้งหมด", "All QC queue")}
           </Link>
-        </p>
-      ) : null}
-      {waitingApproval > 0 ? (
-        <p
-          role="status"
-          className="rounded-lg border border-dashed border-gold p-3 text-sm text-gold"
-        >
-          {tr(
-            `มี ${waitingApproval} ล็อตรอการอนุมัติรับเข้าจาก console ก่อน จึงจะตรวจ QC ได้`,
-            `${waitingApproval} lot(s) wait for receipt approval in the console before QC.`,
-          )}
-        </p>
-      ) : null}
-      {queue.length === 0 ? (
-        <p className="text-silver-metal">
-          {tr("ไม่มีสินค้ารอ QC", "Nothing waiting for QC")} ·{" "}
-          <Link
-            href="/pda/putaway"
-            className="text-gold underline underline-offset-2"
-          >
-            {tr("ไปงานจัดเก็บ", "Go to putaway")}
-          </Link>
-        </p>
-      ) : null}
-      <ul className="space-y-3">
-        {queue.map((r) => (
-          <li key={r.id}>
-            <button
-              type="button"
-              onClick={() => openDialog(r)}
-              className="block w-full rounded-lg border border-silver-metal/50 p-4 text-left hover:border-gold"
-            >
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="font-bold">
-                  {skuLabel(data.skus.find((k) => k.id === r.skuId), lang)}
-                </span>
-                <QcStatusBadge r={r} data={data} tr={tr} />
-              </div>
-              <div className="mb-2 text-sm text-silver-metal">
-                {data.asns.find((a) => a.id === r.asnId)?.asnNo ?? "-"} ·{" "}
-                {tr("ล็อต", "Lot")} {r.lotNo} · {fmtDate(r.expiryDate)} · {r.qty}{" "}
-                {tr("ชิ้น", "pcs")}
-              </div>
-              <div className="mb-1 text-sm tabular-nums">
-                {r.qcDone} / {r.qty}
-              </div>
-              <ProgressBar value={r.qcDone} max={r.qty} />
-            </button>
-          </li>
-        ))}
-      </ul>
+          <h1 className="font-mono text-xl font-bold">{activeAsn.asnNo}</h1>
+          <p className="text-sm text-silver-metal">
+            PO {po?.poNo ?? "-"} ·{" "}
+            {tr("เช็กคุณภาพตามใบ PO ก่อนส่งสแกนเข้าคลัง", "Check quality vs PO before warehouse scan")}
+          </p>
+        </div>
+        <PoChecklistPrintButton asnId={activeAsn.id} onDark />
+      </div>
 
-      {finished.length > 0 ? (
-        <section className="mt-8" aria-labelledby="pda-qc-done">
-          <h2 id="pda-qc-done" className="mb-3 text-base font-semibold text-silver-metal">
-            {tr("ตรวจ QC สำเร็จแล้ว", "QC complete")}
+      {queue.length === 0 && finished.length === 0 ? (
+        <Button className="w-full min-h-12" onClick={() => openAsn(activeAsn.id)}>
+          {tr("เตรียมของเข้าคิวตรวจตาม PO", "Stage goods for PO QC")}
+        </Button>
+      ) : null}
+
+      {queue.length === 0 && finished.length > 0 ? (
+        <p className="rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+          {tr(
+            "ตรวจครบแล้ว – รอ console อนุมัติ QC แล้วฝ่ายสแกนเข้าคลังจะนับและจัดเก็บ",
+            "Inspection complete - after console approves QC, warehouse scan will count and put away.",
+          )}{" "}
+          <Link href="/pda/putaway" className="text-gold underline underline-offset-2">
+            {tr("ไปสแกนเข้าคลัง", "Warehouse scan")}
+          </Link>
+        </p>
+      ) : null}
+
+      {queue.length > 0 ? (
+        <>
+          <h2 className="text-base font-semibold">
+            {tr("ล็อตรอตรวจคุณภาพ", "Lots awaiting QC")}
           </h2>
           <ul className="space-y-3">
-            {finished.map((r) => {
-              const asnNo = data.asns.find((a) => a.id === r.asnId)?.asnNo ?? "-";
-              return (
-                <li
-                  key={r.id}
-                  className="rounded-lg border border-success/40 bg-success/10 p-4"
+            {queue.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => openDialog(r)}
+                  className="block w-full rounded-lg border border-silver-metal/50 p-4 text-left hover:border-gold"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="font-bold">
                       {skuLabel(data.skus.find((k) => k.id === r.skuId), lang)}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-success">
-                      <span aria-hidden className="text-base">
-                        ✓
-                      </span>
-                      {tr("ตรวจสำเร็จ", "Inspected")}
-                    </span>
+                    <QcStatusBadge r={r} data={data} tr={tr} />
                   </div>
-                  <div className="mb-1 text-sm text-silver-metal">
-                    {asnNo} · {tr("ล็อต", "Lot")} {r.lotNo} · {fmtDate(r.expiryDate)}
+                  <div className="mb-2 text-sm text-silver-metal">
+                    {tr("ล็อต", "Lot")} {r.lotNo} · {fmtDate(r.expiryDate)} · {r.qty}{" "}
+                    {tr("ชิ้น", "pcs")}
                   </div>
-                  <div className="text-sm tabular-nums text-silver-metal">
-                    {r.qcDone} / {r.qty} {tr("ชิ้น", "pcs")}
+                  <div className="mb-1 text-sm tabular-nums">
+                    {r.qcDone} / {r.qty}
                   </div>
-                </li>
-              );
-            })}
+                  <ProgressBar value={r.qcDone} max={r.qty} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      {finished.length > 0 ? (
+        <section className="mt-4" aria-labelledby="pda-qc-done">
+          <h2 id="pda-qc-done" className="mb-3 text-base font-semibold text-silver-metal">
+            {tr("ตรวจ QC สำเร็จแล้ว", "QC complete")}
+          </h2>
+          <ul className="space-y-3">
+            {finished.map((r) => (
+              <li
+                key={r.id}
+                className="rounded-lg border border-success/40 bg-success/10 p-4"
+              >
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="font-bold">
+                    {skuLabel(data.skus.find((k) => k.id === r.skuId), lang)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-success">
+                    <span aria-hidden>✓</span>
+                    {tr("ตรง PO / ผ่าน", "Matches PO / passed")}
+                  </span>
+                </div>
+                <div className="text-sm tabular-nums text-silver-metal">
+                  {tr("ล็อต", "Lot")} {r.lotNo} · {r.qcDone}/{r.qty} {tr("ชิ้น", "pcs")}
+                </div>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}
@@ -238,59 +301,27 @@ export function PdaQc() {
             : ""
         }
         footer={
-          done !== null ? (
-            <>
-              <Link
-                href="/pda/putaway"
-                className="inline-flex min-h-11 items-center rounded-control bg-gold px-4 text-sm font-semibold text-ink"
-              >
-                {tr("ไปหน้าจัดเก็บ", "Go to putaway")}
-              </Link>
-              <Button variant="secondary" onClick={() => setOpenId(null)}>
-                {tr("ปิด", "Close")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={() => setOpenId(null)}>
-                {tr("ยกเลิก", "Cancel")}
-              </Button>
-              <Button disabled={!valid} onClick={submit}>
-                {tr("บันทึกผล QC", "Save QC result")}
-              </Button>
-            </>
-          )
+          <>
+            <Button variant="secondary" onClick={() => setOpenId(null)}>
+              {tr("ยกเลิก", "Cancel")}
+            </Button>
+            <Button disabled={!valid} onClick={submit}>
+              {tr("บันทึกผล QC", "Save QC result")}
+            </Button>
+          </>
         }
       >
         {receipt ? (
-          done !== null ? (
-            <div role="status" className="space-y-1 text-sm">
-              <p className="font-semibold">
-                {tr("บันทึกผล QC แล้ว", "QC saved")}
-              </p>
-              <p>
-                {done > 0
-                  ? tr(
-                      `สร้างงานจัดเก็บ ${done} งาน`,
-                      `${done} putaway task(s) created`,
-                    )
-                  : tr(
-                      "ไม่มีสินค้าผ่าน จึงไม่มีงานจัดเก็บ",
-                      "Nothing passed - no putaway task created",
-                    )}
-              </p>
-            </div>
-          ) : (
             <div className="space-y-4">
               <p className="text-sm text-muted">
                 {tr(
-                  `ค้างตรวจ ${remaining} ชิ้น · ล็อต ${receipt.lotNo}`,
-                  `${remaining} pending · lot ${receipt.lotNo}`,
+                  `เช็กตาม PO · ค้างตรวจ ${remaining} ชิ้น · ล็อต ${receipt.lotNo}`,
+                  `Check vs PO · ${remaining} pending · lot ${receipt.lotNo}`,
                 )}
               </p>
               <fieldset>
                 <legend className="mb-1 text-sm font-semibold">
-                  {tr("รายการตรวจ", "Checklist")}
+                  {tr("รายการตรวจคุณภาพ", "Quality checklist")}
                 </legend>
                 {CHECKS.map((c) => (
                   <label
@@ -383,7 +414,6 @@ export function PdaQc() {
                 />
               </Field>
             </div>
-          )
         ) : null}
       </Dialog>
     </div>

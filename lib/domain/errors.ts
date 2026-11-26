@@ -10,6 +10,7 @@ export const ERROR_MESSAGES = {
 
   ASN_NOT_FOUND: { th: "ไม่พบ ASN", en: "ASN not found" },
   QC_NOT_DONE: { th: "ยังตรวจ QC ไม่ครบ", en: "QC inspection is not complete" },
+  QC_ALREADY_DONE: { th: "อนุมัติ QC ไปแล้ว", en: "QC is already approved" },
   PUTAWAY_NOT_DONE: { th: "ยังจัดเก็บไม่ครบทุกงาน", en: "Putaway is not complete" },
   ASN_CLOSED: { th: "ASN นี้ปิดแล้ว", en: "This ASN is already closed" },
   NOT_ON_ASN: { th: "สินค้านี้ไม่อยู่ใน ASN", en: "Item is not on this ASN" },

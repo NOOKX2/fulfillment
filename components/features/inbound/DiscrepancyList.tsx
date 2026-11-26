@@ -44,7 +44,7 @@ export function DiscrepancyList({ asnId }: { asnId?: string }) {
             cell: (d: Discrepancy) => {
               const a = data.asns.find((x) => x.id === d.asnId);
               return a ? (
-                <Link href={`/console/inbound/asn/${a.id}`} className="font-mono text-gold-deep underline underline-offset-2">
+                <Link href={a.qcApproved ? `/console/putaway/asn/${a.id}` : `/console/inbound/asn/${a.id}`} className="font-mono text-gold-deep underline underline-offset-2">
                   {a.asnNo}
                 </Link>
               ) : (

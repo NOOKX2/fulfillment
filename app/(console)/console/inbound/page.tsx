@@ -1,5 +1,6 @@
-import { AsnList } from "@/components/features/inbound/AsnList";
+import { redirect } from "next/navigation";
 
+/** Inbound list merged into QC - one table with ASN + PO + status. */
 export default function InboundPage() {
-  return <AsnList />;
+  redirect("/console/inbound/qc");
 }

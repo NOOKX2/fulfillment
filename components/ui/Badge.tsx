@@ -108,12 +108,21 @@ const STATUS_STYLE: Record<string, { tone: Tone; icon: string }> = {
   over: { tone: "accent", icon: "+" },
 };
 
-export function StatusPill({ status, className }: { status: string; className?: string }) {
+export function StatusPill({
+  status,
+  label,
+  className,
+}: {
+  status: string;
+  /** Override the default i18n status label (e.g. putaway-specific wording). */
+  label?: string;
+  className?: string;
+}) {
   const { st } = useT();
   const style = STATUS_STYLE[status] ?? { tone: "neutral" as Tone, icon: "" };
   return (
     <Badge tone={style.tone} icon={style.icon || undefined} className={className}>
-      {st(status)}
+      {label ?? st(status)}
     </Badge>
   );
 }

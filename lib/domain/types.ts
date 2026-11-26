@@ -12,6 +12,16 @@ export type PackClass = "envelope" | "box";
 export type Velocity = "A" | "B" | "C"; // A = fast-moving dims
 export type Dims = { l: number; w: number; h: number };
 
+export interface Brand {
+  id: ID;
+  code: string;
+  name: L10n;
+}
+export interface Category {
+  id: ID;
+  code: string;
+  name: L10n;
+}
 export interface Sku {
   id: ID;
   code: string;
@@ -29,6 +39,22 @@ export interface Sku {
   tracksExpiry: boolean;
   minShelfLifeDays?: number;
   supplierId: ID;
+  brandId: ID;
+  categoryId: ID;
+  /** Preferred warehouse zone for putaway, e.g. "A" or "B". */
+  location: string;
+  minQty: number;
+  maxQty: number;
+  active: boolean;
+}
+/** Prefer storage zones (and optional aisles) for a brand and/or category. */
+export interface StoragePolicy {
+  id: ID;
+  brandId?: ID;
+  categoryId?: ID;
+  preferredZones: string[];
+  preferredAisles?: string[];
+  priority: number;
 }
 export interface Supplier {
   id: ID;
@@ -233,7 +259,10 @@ export type PutawayReason =
   | "same_sku_consolidate"
   | "nearest_pickseq"
   | "bound_pickface"
-  | "slow_mover_high";
+  | "slow_mover_high"
+  | "policy_zone"
+  | "policy_aisle"
+  | "policy_fallback";
 export interface PutawaySuggestion {
   binId: ID;
   score: number;
@@ -542,6 +571,9 @@ export interface AppState {
   seq: Record<string, number>;
   simCursor: number;
   skus: Sku[];
+  brands: Brand[];
+  categories: Category[];
+  storagePolicies: StoragePolicy[];
   suppliers: Supplier[];
   nodes: LocationNode[];
   bins: Bin[];

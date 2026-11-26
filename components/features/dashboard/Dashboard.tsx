@@ -19,9 +19,9 @@ interface Step {
 const STEPS: Step[] = [
   {
     n: 1,
-    href: "/console/inbound",
-    titleTh: "รับสินค้าเข้าคลัง",
-    titleEn: "Inbound & QC",
+    href: "/console/inbound/qc",
+    titleTh: "ตรวจคุณภาพ (QC)",
+    titleEn: "Quality control (QC)",
     features: ["ASN & PO Matching", "Barcode Receiving & Discrepancy Log", "QC & Quarantine"],
   },
   {

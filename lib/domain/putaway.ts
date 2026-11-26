@@ -24,10 +24,26 @@ import type {
   PutawaySuggestion,
   PutawayTask,
   Sku,
+  StoragePolicy,
 } from "./types";
+
+/** Match brand+category > brand > category, then higher priority. */
+export function resolveStoragePolicy(s: AppState, sku: Sku): StoragePolicy | undefined {
+  const matches = s.storagePolicies.filter((p) => {
+    if (!p.brandId && !p.categoryId) return false;
+    if (p.brandId && p.brandId !== sku.brandId) return false;
+    if (p.categoryId && p.categoryId !== sku.categoryId) return false;
+    return true;
+  });
+  if (matches.length === 0) return undefined;
+  const specificity = (p: StoragePolicy) => (p.brandId ? 2 : 0) + (p.categoryId ? 1 : 0);
+  matches.sort((a, b) => specificity(b) - specificity(a) || b.priority - a.priority);
+  return matches[0];
+}
 
 /**
  * Directed putaway scoring.
+ *  - storage policy preferred zone/aisle (high boost)
  *  - velocity A: golden shelf +50, normal +20, bound pick face +40
  *  - velocity B: normal shelf +25
  *  - velocity C: high/floor +30, golden -20
@@ -48,12 +64,32 @@ export function suggestBins(
   const seqs = s.bins.filter((b) => isPickableBin(b)).map((b) => b.pickSeq);
   const minSeq = Math.min(...seqs);
   const maxSeq = Math.max(...seqs);
+  const preferZone = sku.location?.trim() || undefined;
+  const policy = preferZone ? undefined : resolveStoragePolicy(s, sku);
+  const preferAisles = policy?.preferredAisles?.length ? policy.preferredAisles : undefined;
+  const hasLocationRule = !!(preferZone || policy);
 
   const scored = candidates.map((b) => {
     let score = 0;
     const reasons: PutawayReason[] = ["fits_dims", "fits_weight"];
     const cap = binCapacityFor(s, b, sku);
     if (cap >= qty) score += 5;
+    if (preferZone) {
+      if (b.zone === preferZone) {
+        score += 100;
+        reasons.push("policy_zone");
+      }
+    } else if (policy && policy.preferredZones.includes(b.zone)) {
+      const aisleOk = !preferAisles || preferAisles.includes(b.aisle);
+      if (aisleOk) {
+        score += preferAisles ? 120 : 100;
+        reasons.push("policy_zone");
+        if (preferAisles) reasons.push("policy_aisle");
+      } else {
+        score += 40;
+        reasons.push("policy_zone");
+      }
+    }
     if (sku.velocity === "A") {
       if (b.ergonomics === "golden") {
         score += 50;
@@ -82,7 +118,12 @@ export function suggestBins(
     return { binId: b.id, score, reasons, pickSeq: b.pickSeq };
   });
   scored.sort((a, b) => b.score - a.score || a.pickSeq - b.pickSeq);
-  return scored.slice(0, limit).map(({ binId, score, reasons }) => ({ binId, score, reasons }));
+  const top = scored.slice(0, limit);
+  const hitPolicy = top.some((x) => x.reasons.includes("policy_zone"));
+  if (hasLocationRule && !hitPolicy) {
+    for (const x of top) x.reasons.push("policy_fallback");
+  }
+  return top.map(({ binId, score, reasons }) => ({ binId, score, reasons }));
 }
 
 /** Create putaway task(s) for sellable stock sitting outside a storage bin. Splits by capacity. */

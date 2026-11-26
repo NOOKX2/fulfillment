@@ -31,11 +31,11 @@ export function openPutawayTasks(a: Asn, d: AppState) {
   );
 }
 
-/** Where a truck is in the inbound workflow: count -> QC -> putaway. */
+/** Where a truck is in the inbound workflow: QC queue first -> dock count -> inspect -> putaway. */
 export function stageOf(a: Asn, d: AppState): InboundStage {
   const { rec } = asnTotals(a);
   if (rec === 0 && a.status === "expected") return "not_started";
   if (!isCounted(a)) return "counting";
-  if (pendingQcLots(a, d).length > 0) return "qc";
+  if (!a.qcApproved || pendingQcLots(a, d).length > 0) return "qc";
   return openPutawayTasks(a, d).length > 0 ? "putaway" : "done";
 }

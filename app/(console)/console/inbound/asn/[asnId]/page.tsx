@@ -6,7 +6,7 @@ export default function AsnDetailPage({ params }: { params: Promise<{ asnId: str
   return (
     <Suspense fallback={<Skeleton className="h-64 w-full" />}>
       {params.then(({ asnId }) => (
-        <AsnDetail asnId={asnId} />
+        <AsnDetail asnId={asnId} context="qc" />
       ))}
     </Suspense>
   );

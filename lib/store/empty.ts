@@ -1,6 +1,6 @@
 import type { AppState } from "../domain/types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 
 export function emptyState(): AppState {
   return {
@@ -9,6 +9,9 @@ export function emptyState(): AppState {
     seq: {},
     simCursor: 0,
     skus: [],
+    brands: [],
+    categories: [],
+    storagePolicies: [],
     suppliers: [],
     nodes: [],
     bins: [],

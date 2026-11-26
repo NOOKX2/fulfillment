@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { assertInvariants, binCapacityFor } from "@/lib/domain/core";
-import { closeAsn, receiveScan, submitQc } from "@/lib/domain/inbound";
-import { putawayScanBin, putawayScanItem } from "@/lib/domain/putaway";
+import { assertInvariants, binCapacityFor, isPickableBin } from "@/lib/domain/core";
+import { closeAsn, receiveScan, stageAsnForQc, submitQc } from "@/lib/domain/inbound";
+import { putawayScanBin, putawayScanItem, suggestBins } from "@/lib/domain/putaway";
 import { atpOf, ctx, fresh, must, skuByCode } from "./helpers";
 
 describe("inbound → QC → putaway", () => {
+  it("stages ASN expected qty into QC queue from PO without dock receive", () => {
+    const s = fresh();
+    const asn = s.asns.find((a) => a.status === "expected") ?? s.asns[0];
+    const before = s.receipts.filter((r) => r.asnId === asn.id).length;
+    const res = must(stageAsnForQc(s, ctx(), { asnId: asn.id }));
+    expect(res.stagedQty).toBeGreaterThan(0);
+    expect(s.receipts.filter((r) => r.asnId === asn.id).length).toBeGreaterThan(before);
+    expect(s.stock.some((r) => r.status === "pending_qc")).toBe(true);
+    expect(asn.status).toBe("receiving");
+    // Idempotent - second call stages nothing more toward expected.
+    const again = must(stageAsnForQc(s, ctx(), { asnId: asn.id }));
+    expect(again.stagedQty).toBe(0);
+  });
+
   it("received stock is pending QC and not sellable", () => {
     const s = fresh();
     const before = atpOf(s, "TEE-001-BLK-S");
@@ -88,5 +102,39 @@ describe("inbound → QC → putaway", () => {
     expect(!r.ok && r.code).toBe("DISCREPANCY_UNACK");
     must(closeAsn(s, ctx(), { asnId: asn.id, acknowledge: true }));
     expect(asn.status).toBe("closed_with_discrepancy");
+  });
+
+  it("storage policy prefers bins in the configured zone", () => {
+    const s = fresh();
+    const k = skuByCode(s, "SRM-001"); // beauty → zone B
+    const tips = suggestBins(s, k, 1);
+    expect(tips.length).toBeGreaterThan(0);
+    const top = s.bins.find((b) => b.id === tips[0].binId)!;
+    expect(top.zone).toBe("B");
+    expect(tips[0].reasons).toContain("policy_zone");
+  });
+
+  it("marks policy_fallback when preferred-zone bins have no capacity", () => {
+    const s = fresh();
+    const k = skuByCode(s, "SRM-001");
+    // Fill every zone-B pickable bin so policy cannot place there.
+    for (const b of s.bins.filter((x) => x.zone === "B" && isPickableBin(x))) {
+      const cap = binCapacityFor(s, b, k);
+      if (cap <= 0) continue;
+      s.stock.push({
+        id: `fill-${b.id}`,
+        skuId: k.id,
+        lotNo: "FILL",
+        receivedAt: "2026-01-01T00:00:00.000Z",
+        binId: b.id,
+        status: "sellable",
+        qty: Math.max(cap, 1) * 1000,
+        qtyAllocated: 0,
+      });
+    }
+    const tips = suggestBins(s, k, 1);
+    expect(tips.length).toBeGreaterThan(0);
+    expect(tips[0].reasons).toContain("policy_fallback");
+    expect(tips[0].reasons).not.toContain("policy_zone");
   });
 });

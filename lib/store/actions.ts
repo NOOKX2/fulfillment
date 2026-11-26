@@ -9,6 +9,7 @@ import {
   receiveScan,
   releaseStock,
   resolveDiscrepancy,
+  stageAsnForQc,
   submitQc,
 } from "../domain/inbound";
 import {
@@ -26,6 +27,15 @@ import {
   reprintLabel,
   startPackSession,
 } from "../domain/pack";
+import {
+  createSkuLocation,
+  deleteStoragePolicy,
+  normalizeSkuLocations,
+  updateSkuMaster,
+  upsertBrand,
+  upsertCategory,
+  upsertStoragePolicy,
+} from "../domain/products";
 import {
   bindBin,
   cancelPutaway,
@@ -70,6 +80,7 @@ import { parseScan } from "../scan/parse";
 import { fail, ok } from "../domain/core";
 import type { Lang } from "../domain/types";
 import { replaceData, run, useWms, getData } from "./store";
+import { SCHEMA_VERSION } from "./empty";
 import { buildSeed } from "./seed";
 import { clearSignatures } from "./persist";
 
@@ -83,10 +94,11 @@ export const actions = {
   /* --- system --- */
   seedIfEmpty() {
     const d = getData();
-    if (d.seeded && d.schemaVersion === 1) {
+    if (d.seeded && d.schemaVersion === SCHEMA_VERSION) {
       run(
         (s) => {
           recoverOutbox(s);
+          normalizeSkuLocations(s);
           return { ok: true, data: undefined };
         },
         { notifyError: false },
@@ -150,9 +162,9 @@ export const actions = {
       (s) => {
         const a = s.asns.find((x) => x.id === asnId);
         if (!a) return fail("ASN_NOT_FOUND");
-        const waiting = s.receipts.some(
-          (r) => r.asnId === asnId && r.qty - r.qcDone > 0,
-        );
+        const lots = s.receipts.filter((r) => r.asnId === asnId && r.qty > 0);
+        if (lots.length === 0) return fail("QC_NOT_DONE");
+        const waiting = lots.some((r) => r.qty - r.qcDone > 0);
         if (waiting) return fail("QC_NOT_DONE");
         a.qcApproved = true;
         return ok(undefined);
@@ -194,14 +206,51 @@ export const actions = {
       successText: { th: "แก้ไขส่วนต่างแล้ว", en: "Discrepancy resolved" },
     });
   },
+  stageAsnForQc(asnId: string) {
+    return run((s, c) => stageAsnForQc(s, c, { asnId }), {
+      notifyError: false,
+    });
+  },
   submitQc(input: Args<typeof submitQc>) {
     return run((s, c) => submitQc(s, c, input), {
-      successText: { th: "บันทึกผล QC แล้ว", en: "QC saved" },
+      notifyError: true,
     });
   },
   releaseStock(input: Args<typeof releaseStock>) {
     return run((s, c) => releaseStock(s, c, input), {
       successText: { th: "ดำเนินการแล้ว", en: "Done" },
+    });
+  },
+
+  /* --- product master --- */
+  upsertBrand(input: Args<typeof upsertBrand>) {
+    return run((s, c) => upsertBrand(s, c, input), {
+      successText: { th: "บันทึกแบรนด์แล้ว", en: "Brand saved" },
+    });
+  },
+  upsertCategory(input: Args<typeof upsertCategory>) {
+    return run((s, c) => upsertCategory(s, c, input), {
+      successText: { th: "บันทึกประเภทแล้ว", en: "Category saved" },
+    });
+  },
+  createSkuLocation(input: Args<typeof createSkuLocation>) {
+    return run((s, c) => createSkuLocation(s, c, input), {
+      successText: { th: "เพิ่มสินค้าแล้ว", en: "Product added" },
+    });
+  },
+  updateSkuMaster(input: Args<typeof updateSkuMaster>) {
+    return run((s, c) => updateSkuMaster(s, c, input), {
+      successText: { th: "อัปเดตสินค้าแล้ว", en: "SKU updated" },
+    });
+  },
+  upsertStoragePolicy(input: Args<typeof upsertStoragePolicy>) {
+    return run((s, c) => upsertStoragePolicy(s, c, input), {
+      successText: { th: "บันทึกกติกาเก็บแล้ว", en: "Storage policy saved" },
+    });
+  },
+  deleteStoragePolicy(id: string) {
+    return run((s, c) => deleteStoragePolicy(s, c, id), {
+      successText: { th: "ลบกติกาเก็บแล้ว", en: "Storage policy deleted" },
     });
   },
 

@@ -7,43 +7,56 @@ import { useWms } from "@/lib/store/store";
 export function PdaHome() {
   const { tr } = useT();
   const data = useWms((s) => s.data);
+  const qcWaiting = data.asns.filter((a) => !a.qcApproved).length;
+  const putawayOpen = data.putaway.filter(
+    (p) => p.status === "suggested" || p.status === "in_progress",
+  ).length;
   const tiles = [
-    {
-      href: "/pda/receive",
-      icon: "▼",
-      title: tr("รับสินค้า", "Receive"),
-      sub: tr(`${data.asns.filter((a) => a.status === "expected" || a.status === "receiving").length} ASN ค้างรับ`, `${data.asns.filter((a) => a.status === "expected" || a.status === "receiving").length} open ASNs`),
-    },
     {
       href: "/pda/qc",
       icon: "✔",
-      title: tr("ตรวจคุณภาพ (QC)", "Quality check (QC)"),
-      sub: tr(`${data.receipts.filter((r) => r.qty - r.qcDone > 0).length} ล็อตรอตรวจ`, `${data.receipts.filter((r) => r.qty - r.qcDone > 0).length} lots waiting`),
+      title: tr("ตรวจคุณภาพตาม PO (QC)", "QC against PO"),
+      sub: tr(
+        `${qcWaiting} ASN รอเช็กตามใบ PO`,
+        `${qcWaiting} ASN(s) waiting for PO check`,
+      ),
     },
     {
       href: "/pda/putaway",
       icon: "⇥",
-      title: tr("จัดเก็บ", "Putaway"),
-      sub: tr(`${data.putaway.filter((p) => p.status === "suggested" || p.status === "in_progress").length} งานค้าง`, `${data.putaway.filter((p) => p.status === "suggested" || p.status === "in_progress").length} open tasks`),
+      title: tr("สแกนเข้าคลัง", "Warehouse scan"),
+      sub: tr(
+        `${putawayOpen} งานนับ + จัดเก็บหลัง QC`,
+        `${putawayOpen} count + putaway task(s) after QC`,
+      ),
     },
     {
       href: "/pda/pick",
       icon: "≋",
       title: tr("หยิบสินค้า", "Pick"),
-      sub: tr(`${data.waves.filter((w) => w.status === "released" || w.status === "picking").length} รอบพร้อมหยิบ`, `${data.waves.filter((w) => w.status === "released" || w.status === "picking").length} waves ready`),
+      sub: tr(
+        `${data.waves.filter((w) => w.status === "released" || w.status === "picking").length} รอบพร้อมหยิบ`,
+        `${data.waves.filter((w) => w.status === "released" || w.status === "picking").length} waves ready`,
+      ),
     },
     {
       href: "/pda/returns",
       icon: "↩",
       title: tr("รับคืน", "Returns"),
-      sub: tr(`${data.returns.filter((r) => r.status !== "completed" && r.status !== "rejected").length} รายการค้าง`, `${data.returns.filter((r) => r.status !== "completed" && r.status !== "rejected").length} open`),
+      sub: tr(
+        `${data.returns.filter((r) => r.status !== "completed" && r.status !== "rejected").length} รายการค้าง`,
+        `${data.returns.filter((r) => r.status !== "completed" && r.status !== "rejected").length} open`,
+      ),
     },
   ];
   return (
     <div>
       <h1 className="mb-1 text-xl font-bold">{tr("เมนูหน้างาน", "Floor tasks")}</h1>
       <p className="mb-4 text-sm text-silver-metal">
-        {tr("โหมดเครื่องสแกน (PDA) – ปุ่มใหญ่ สแกนทีละขั้น", "Handheld scanner mode - big targets, one scan at a time.")}
+        {tr(
+          "สินค้าเข้า → QC ตาม PO ก่อน → แล้วค่อยสแกนเข้าคลัง (นับ + จัดเก็บ)",
+          "Inbound: QC against PO first → then warehouse scan (count + putaway).",
+        )}
       </p>
       <ul className="grid grid-cols-2 gap-3">
         {tiles.map((t) => (
