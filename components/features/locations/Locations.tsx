@@ -85,7 +85,7 @@ export function Locations() {
         return (
           <span className="inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap">
             <span className="font-semibold">
-              {tr("ชั้น", "Level")} {level}
+              {tr("ชั้นที่", "Level")} {Number(level) || level}
             </span>
             {tag ? (
               <Badge tone={tag.tone} className="!px-2 !py-0 !text-[11px]">
@@ -162,8 +162,8 @@ export function Locations() {
       <PageHeader
         title={tr("ผังตำแหน่งจัดเก็บ", "Location map")}
         subtitle={tr(
-          "ดูสต็อกตามช่องบนแผนภาพ (หน้าหยิบ / จัดเก็บ) – คลิกช่องเพื่อดูสินค้า ผูก SKU หรือพิมพ์ป้าย · โซนรับของ/กักกันอยู่ในโซนพิเศษ",
-          "See stock by bin on the map (pick face / storage) - click a bin for contents, binding, or labels. Receiving/quarantine live under Special areas.",
+          "ดูสต็อกคลังตามโซน → แถว → แร็ค → ชั้น – คลิกช่องเพื่อดูสินค้า ผูก SKU หรือพิมพ์ป้าย · โซนรับของ/กักกันอยู่ในโซนพิเศษ",
+          "See warehouse stock by zone → aisle row → rack → level - click a bin for contents, binding, or labels. Receiving/quarantine live under Special areas.",
         )}
         actions={
           <div className="inline-flex rounded-control border border-ink p-0.5" role="group" aria-label={tr("มุมมอง", "View")}>

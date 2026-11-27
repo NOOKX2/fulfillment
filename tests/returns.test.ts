@@ -14,7 +14,7 @@ import {
 } from "@/lib/domain/returns";
 import type { AppState } from "@/lib/domain/types";
 
-const SKU = "TEE-001-BLK-M";
+const SKU = "HT-CF-ORIG-20S";
 const today = "2026-11-04";
 
 function receivedReturn() {
@@ -48,7 +48,7 @@ describe("returns", () => {
 
   it("rejects wrong and over-returned items", () => {
     const { s, returnId, item } = receivedReturn();
-    const wrong = returnScanItem(s, ctx(), { returnId, raw: skuByCode(s, "TEE-001-WHT-M").barcodes[0] });
+    const wrong = returnScanItem(s, ctx(), { returnId, raw: skuByCode(s, "BB-ORG-75-6P").barcodes[0] });
     expect(!wrong.ok && wrong.code).toBe("NOT_IN_ORDER");
     const over = returnScanItem(s, ctx(), { returnId, raw: item });
     expect(!over.ok && over.code).toBe("OVER_RETURN");

@@ -39,7 +39,7 @@ export function PutawayMapGuide({
   pda?: boolean;
   onPickBin: (binId: string) => void;
 }) {
-  const { tr, lang } = useT();
+  const { tr } = useT();
   const [printing, setPrinting] = useState(false);
 
   const rows = useMemo<Row[]>(() => {
@@ -73,31 +73,17 @@ export function PutawayMapGuide({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 pr-2">
-          <h2 className="mb-1 text-base font-semibold">
-            {tr("ตำแหน่งที่แนะนำ", "Suggested locations")}
-          </h2>
-          <p className={`text-sm ${muted}`}>
-            {skuLabel(sku, lang)}
-            <span className="mx-1.5">·</span>
-            {tr("จำนวน", "Qty")} {task.qty}
-            {sku.location ? (
-              <>
-                <span className="mx-1.5">·</span>
-                {tr("โซนบ้าน", "Home zone")}{" "}
-                <span className={`font-semibold ${pda ? "text-gold" : "text-ink"}`}>{sku.location}</span>
-              </>
-            ) : null}
-          </p>
-        </div>
-        <Button size="sm" variant="secondary" onDark={pda} onClick={print} className="shrink-0 self-start">
-          ⎙ {tr("พิมพ์รายการ", "Print list")}
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 flex-1 text-base font-semibold">
+          {tr("ตำแหน่งที่แนะนำ", "Suggested locations")}
+        </h2>
+        <Button size="sm" variant="secondary" onDark={pda} onClick={print} className="shrink-0">
+          ⎙ {tr("พิมพ์", "Print")}
         </Button>
       </div>
 
       {rows.length === 0 ? (
-        <p className={`text-sm ${muted}`}>{tr("ยังไม่มีตำแหน่งแนะนำ", "No suggested location yet")}</p>
+        <p className={`text-sm ${muted}`}>{tr("ยังไม่มีตำแหน่ง", "No locations yet")}</p>
       ) : (
         <ol className="space-y-2">
           {rows.map((r) => (
@@ -119,15 +105,15 @@ export function PutawayMapGuide({
                       : "border-silver-metal bg-white hover:border-gold hover:bg-silver/40"
                 }`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-3">
                   <span
-                    className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                       r.fits ? "bg-gold text-ink" : "bg-silver text-muted"
                     }`}
                   >
                     {r.rank}
                   </span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1">
                     <div
                       className={`font-mono text-xl font-bold tracking-wide ${
                         r.fits ? (pda ? "text-gold" : "text-gold-deep") : "text-danger"
@@ -135,28 +121,18 @@ export function PutawayMapGuide({
                     >
                       {r.bin.path}
                     </div>
-                    <div className={`flex flex-wrap gap-x-3 gap-y-1 text-sm ${muted}`}>
-                      <span>
-                        {tr("โซน", "Zone")} <span className="font-semibold text-inherit">{r.bin.zone}</span>
-                      </span>
-                      <span>
-                        {tr("ทางเดิน", "Aisle")} <span className="font-mono font-semibold">{r.bin.aisle}</span>
-                      </span>
-                      <span>
-                        {tr("ชั้น", "Shelf")} <span className="font-mono font-semibold">{r.bin.shelf}</span>
-                      </span>
-                      <span>
-                        {tr("ช่อง", "Bin")} <span className="font-mono font-semibold">{r.bin.bin}</span>
-                      </span>
-                    </div>
-                    <div className={`text-sm font-semibold ${r.fits ? muted : "text-danger"}`}>
-                      {tr("ว่าง", "Room")}{" "}
-                      <span className={`tabular-nums ${r.fits ? (pda ? "text-gold" : "text-gold-deep") : "text-danger"}`}>
-                        {r.freeQty}
-                      </span>
-                      <span className={muted}> / {task.qty}</span>
-                      <span className="mx-1.5 text-silver-metal">·</span>
-                      {r.fits ? tr("พอวาง", "Fits") : tr("ว่างไม่พอ", "Not enough room")}
+                    <div
+                      className={`mt-0.5 text-sm tabular-nums ${
+                        r.fits ? muted : "font-semibold text-danger"
+                      }`}
+                    >
+                      {r.fits ? (
+                        <>
+                          {tr("ว่าง", "Room")} {r.freeQty}
+                        </>
+                      ) : (
+                        tr("ว่างไม่พอ", "Not enough room")
+                      )}
                     </div>
                   </div>
                 </div>
@@ -165,13 +141,6 @@ export function PutawayMapGuide({
           ))}
         </ol>
       )}
-
-      <p className={`text-xs ${muted}`}>
-        {tr(
-          "กดช่องที่ต้องการเพื่อเลือก — หรือพิมพ์รายการพกไปชั้นวาง",
-          "Tap a slot to choose it — or print the list for the floor.",
-        )}
-      </p>
 
       {printing ? <PutawayLocationPrintSheet task={task} sku={sku} rows={rows} /> : null}
     </div>

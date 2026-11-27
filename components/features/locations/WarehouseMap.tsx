@@ -6,7 +6,7 @@ import { binCapacityFor } from "@/lib/domain/core";
 import { skuLabel, skuVariant } from "@/lib/domain/format";
 import { useT } from "@/lib/i18n/useT";
 
-/** Main stock map - sellable / pickable warehouse floor. */
+/** Sellable floor bins — shown as one warehouse (not split pickface vs storage). */
 const MAIN_ZONES: ZoneType[] = ["pickface", "storage"];
 
 /** Support areas - collapsed so the map stays stock-first. */
@@ -35,6 +35,10 @@ const ZONE_LABEL: Record<ZoneType, { th: string; en: string }> = {
   destroy: { th: "ทำลาย", en: "Destroy" },
   rtv: { th: "RTV", en: "RTV" },
 };
+
+function isMainFloor(z: ZoneType): boolean {
+  return MAIN_ZONES.includes(z);
+}
 
 export function binFillStats(data: AppState, bin: Bin) {
   const rows = data.stock.filter((r) => r.binId === bin.id && r.qty > 0);
@@ -67,9 +71,17 @@ function shortStockLabel(data: AppState, bin: Bin, lang: "th" | "en"): string | 
   if (!sku) return `×${qty}`;
   const variant = skuVariant(sku, lang);
   const name = variant || sku.name[lang];
-  const clipped = name.length > 14 ? `${name.slice(0, 13)}…` : name;
-  const more = bySku.size > 1 ? ` +${bySku.size - 1}` : "";
-  return `${clipped} ×${qty}${more}`;
+  // Map cells stay scannable: short name only; qty/pct live on the meta line.
+  const clipped = name.length > 10 ? `${name.slice(0, 9)}…` : name;
+  const more = bySku.size > 1 ? "+" : "";
+  return `${clipped}${more}`;
+}
+
+function shortStockMeta(data: AppState, bin: Bin, pct: number): string | null {
+  const rows = data.stock.filter((r) => r.binId === bin.id && r.qty > 0);
+  if (rows.length === 0) return null;
+  const qty = rows.reduce((n, r) => n + r.qty, 0);
+  return `×${qty} · ${Math.round(pct)}%`;
 }
 
 function fillClass(pct: number, active: boolean, golden: boolean): string {
@@ -94,7 +106,7 @@ type Props = {
   dark?: boolean;
 };
 
-/** Stock-first warehouse schematic: pick face + storage up front; other zones collapsed. */
+/** Stock-first warehouse schematic: one floor map; other zones collapsed. */
 export function WarehouseMap({
   data,
   bins,
@@ -110,19 +122,22 @@ export function WarehouseMap({
     return m;
   }, [highlightBinIds]);
 
-  const { main, special } = useMemo(() => {
+  const { mainBins, special } = useMemo(() => {
+    const mainBins = bins.filter((b) => isMainFloor(b.zoneType));
     const map = new Map<ZoneType, Bin[]>();
     for (const b of bins) {
+      if (isMainFloor(b.zoneType)) continue;
       const list = map.get(b.zoneType) ?? [];
       list.push(b);
       map.set(b.zoneType, list);
     }
-    const group = (order: ZoneType[]) =>
-      order.filter((z) => map.has(z)).map((z) => ({ zoneType: z, bins: map.get(z)! }));
-    return { main: group(MAIN_ZONES), special: stockOnly ? [] : group(SPECIAL_ZONES) };
+    const special = stockOnly
+      ? []
+      : SPECIAL_ZONES.filter((z) => map.has(z)).map((z) => ({ zoneType: z, bins: map.get(z)! }));
+    return { mainBins, special };
   }, [bins, stockOnly]);
 
-  if (main.length === 0 && special.length === 0) {
+  if (mainBins.length === 0 && special.length === 0) {
     return (
       <p className={`text-sm ${dark ? "text-silver-metal" : "text-muted"}`}>
         {tr("ไม่พบตำแหน่ง", "No locations found")}
@@ -169,25 +184,19 @@ export function WarehouseMap({
         ) : null}
       </div>
 
-      {main.length > 0 ? (
-        <div className="space-y-4">
-          {main.map(({ zoneType, bins: zoneBins }) => (
-            <ZoneBlock
-              key={zoneType}
-              zoneType={zoneType}
-              label={ZONE_LABEL[zoneType][lang]}
-              bins={zoneBins}
-              data={data}
-              onOpen={onOpen}
-              aisleLabel={tr("ทางเดิน", "Aisle")}
-              rackLabel={tr("แร็ค", "Rack")}
-              shelfLabel={tr("ชั้น", "Shelf")}
-              stockFirst
-              highlightRank={highlightRank}
-              dark={dark}
-            />
-          ))}
-        </div>
+      {mainBins.length > 0 ? (
+        <ZoneBlock
+          zoneType="warehouse"
+          label={tr("คลัง", "Warehouse")}
+          bins={mainBins}
+          data={data}
+          onOpen={onOpen}
+          zoneColLabel={tr("โซน", "Zone")}
+          levelLabel={tr("ชั้นที่", "Level")}
+          stockFirst
+          highlightRank={highlightRank}
+          dark={dark}
+        />
       ) : (
         <p
           className={`rounded-lg border border-dashed border-silver-metal p-4 text-sm ${
@@ -195,8 +204,8 @@ export function WarehouseMap({
           }`}
         >
           {tr(
-            "ไม่มีช่องหน้าหยิบ/จัดเก็บในตัวกรองนี้ – เลือกโซนอื่นหรือดูโซนพิเศษด้านล่าง",
-            "No pick-face/storage bins in this filter - pick another zone or open special areas below.",
+            "ไม่มีช่องคลังในตัวกรองนี้ – เลือกโซนอื่นหรือดูโซนพิเศษด้านล่าง",
+            "No warehouse bins in this filter - pick another zone or open special areas below.",
           )}
         </p>
       )}
@@ -206,7 +215,7 @@ export function WarehouseMap({
           className={`rounded-lg border border-silver-metal open:bg-white ${
             dark ? "bg-white/5" : "bg-silver/20"
           }`}
-          open={main.length === 0 ? true : undefined}
+          open={mainBins.length === 0 ? true : undefined}
         >
           <summary
             className={`cursor-pointer select-none px-4 py-3 text-sm font-semibold hover:text-ink ${
@@ -236,9 +245,8 @@ export function WarehouseMap({
                 bins={zoneBins}
                 data={data}
                 onOpen={onOpen}
-                aisleLabel={tr("ทางเดิน", "Aisle")}
-                rackLabel={tr("แร็ค", "Rack")}
-                shelfLabel={tr("ชั้น", "Shelf")}
+                zoneColLabel={tr("โซน", "Zone")}
+                levelLabel={tr("ชั้นที่", "Level")}
                 stockFirst
                 compact
                 highlightRank={highlightRank}
@@ -252,74 +260,111 @@ export function WarehouseMap({
   );
 }
 
+/** Drop leading zeros so "01" reads as "1" on the floor map. */
+function floorNum(code: string): string {
+  const n = Number(code);
+  return Number.isFinite(n) ? String(n) : code;
+}
+
 function ZoneBlock({
   zoneType,
   label,
   bins,
   data,
   onOpen,
-  aisleLabel,
-  rackLabel,
-  shelfLabel,
+  zoneColLabel,
+  levelLabel,
   stockFirst,
   compact: forceCompact,
   highlightRank,
   dark = false,
 }: {
-  zoneType: ZoneType;
+  zoneType: ZoneType | "warehouse";
   label: string;
   bins: Bin[];
   data: AppState;
   onOpen: (id: string) => void;
-  aisleLabel: string;
-  rackLabel: string;
-  shelfLabel: string;
+  zoneColLabel: string;
+  levelLabel: string;
   stockFirst?: boolean;
   compact?: boolean;
   highlightRank: Map<string, number>;
   dark?: boolean;
 }) {
   const { tr } = useT();
-  const aisles = useMemo(() => {
-    const aisleMap = new Map<string, Map<string, Map<string, Bin[]>>>();
+  const rackLabel = tr("แร็คที่", "Rack");
+  const aisleRowLabel = tr("แถวที่", "Row");
+
+  /**
+   * Columns = zone (A / B) so both zones stay on screen.
+   * Inside each zone: aisle bands stacked → racks stacked → levels → bins.
+   * No horizontal rack scroll — each rack uses the full zone column width.
+   */
+  const { zoneCols, slotsPerShelf } = useMemo(() => {
+    type LevelMap = Map<string, Bin[]>;
+    type RackMap = Map<string, LevelMap>;
+    type AisleMap = Map<string, RackMap>;
+    const zoneMap = new Map<string, AisleMap>();
+    let slotsPerShelf = 1;
     for (const b of bins) {
-      if (!aisleMap.has(b.aisle)) aisleMap.set(b.aisle, new Map());
-      const racks = aisleMap.get(b.aisle)!;
+      if (!zoneMap.has(b.zone)) zoneMap.set(b.zone, new Map());
+      const aisles = zoneMap.get(b.zone)!;
+      if (!aisles.has(b.aisle)) aisles.set(b.aisle, new Map());
+      const racks = aisles.get(b.aisle)!;
       if (!racks.has(b.rack)) racks.set(b.rack, new Map());
-      const shelves = racks.get(b.rack)!;
-      if (!shelves.has(b.shelf)) shelves.set(b.shelf, []);
-      shelves.get(b.shelf)!.push(b);
+      const levels = racks.get(b.rack)!;
+      if (!levels.has(b.shelf)) levels.set(b.shelf, []);
+      levels.get(b.shelf)!.push(b);
     }
-    return [...aisleMap.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([aisle, racks]) => ({
-        aisle,
-        racks: [...racks.entries()]
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([rack, shelves]) => ({
-            rack,
-            shelves: [...shelves.entries()]
-              .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
-              .map(([shelf, shelfBins]) => ({
-                shelf,
-                bins: shelfBins.sort((x, y) => x.bin.localeCompare(y.bin)),
-              })),
-          })),
-      }));
+    const zoneCols = [...zoneMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+      .map(([zone, aisles]) => {
+        const aisleRows = [...aisles.entries()]
+          .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+          .map(([aisle, racks]) => {
+            const rackList = [...racks.entries()]
+              .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+              .map(([rack, levels]) => {
+                const levelList = [...levels.entries()]
+                  .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+                  .map(([shelf, shelfBins]) => {
+                    const sorted = shelfBins.slice().sort((x, y) => x.bin.localeCompare(y.bin));
+                    slotsPerShelf = Math.max(slotsPerShelf, sorted.length);
+                    return {
+                      shelf,
+                      levelNo: floorNum(shelf),
+                      bins: sorted,
+                    };
+                  });
+                return {
+                  rack,
+                  rackNo: floorNum(rack),
+                  levels: levelList,
+                };
+              });
+            return {
+              aisle,
+              aisleNo: floorNum(aisle),
+              racks: rackList,
+            };
+          });
+        const rackCount = aisleRows.reduce((n, a) => n + a.racks.length, 0);
+        return { zone, aisleRows, rackCount };
+      });
+    return { zoneCols, slotsPerShelf };
   }, [bins]);
 
-  const compact = forceCompact ?? (zoneType !== "pickface" && zoneType !== "storage");
+  const compact = forceCompact ?? zoneType !== "warehouse";
   const stocked = bins.filter((b) => data.stock.some((r) => r.binId === b.id && r.qty > 0)).length;
 
   const muted = dark ? "text-silver-metal" : "text-muted";
+  const colRule = dark ? "border-white/20" : "border-ink/10";
+  const bandTone = dark ? "border-white/15 bg-white/5" : "border-ink/10 bg-silver/15";
 
   return (
-    <section
-      className={`rounded-lg border border-silver-metal p-4 ${dark ? "bg-white/5" : "bg-white"}`}
-      aria-labelledby={`zone-${zoneType}`}
-    >
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={`zone-${zoneType}`} className="text-base font-semibold">
+    <section className="space-y-4" aria-labelledby={`zone-${zoneType}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id={`zone-${zoneType}`} className="text-lg font-semibold">
           {label}
         </h2>
         <span className={`text-xs ${muted}`}>
@@ -356,41 +401,78 @@ function ZoneBlock({
             ))}
         </div>
       ) : (
-        <div className="space-y-4">
-          {aisles.map(({ aisle, racks }) => (
-            <div
-              key={aisle}
-              className={`rounded-md border border-silver p-3 ${dark ? "bg-white/5" : "bg-silver/30"}`}
-            >
-              <div className={`mb-2 text-xs font-semibold uppercase tracking-wide ${muted}`}>
-                {aisleLabel} {aisle}
+        <div
+          className="grid gap-6"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(zoneCols.length, 1)}, minmax(0, 1fr))`,
+          }}
+        >
+          {zoneCols.map((col) => (
+            <div key={col.zone} className={`min-w-0 space-y-4 border-l-2 pl-4 ${colRule}`}>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h3 className={`text-base font-bold ${dark ? "text-gold" : "text-ink"}`}>
+                  {zoneColLabel} {col.zone}
+                </h3>
+                <span className={`text-xs ${muted}`}>
+                  {col.rackCount} {tr("แร็ค", "racks")} · {col.aisleRows.length}{" "}
+                  {tr("แถว", "rows")}
+                </span>
               </div>
-              <div className="flex flex-wrap gap-3">
-                {racks.map(({ rack, shelves }) => (
+              <div className="space-y-4">
+                {col.aisleRows.map((aisle) => (
                   <div
-                    key={rack}
-                    className={`min-w-[12rem] flex-1 rounded-md border border-silver-metal p-2 ${
-                      dark ? "bg-ink/40" : "bg-white"
-                    }`}
+                    key={`${col.zone}-${aisle.aisle}`}
+                    className={`space-y-3 rounded-lg border px-3 py-3 ${bandTone}`}
                   >
-                    <div className={`mb-1.5 text-xs font-semibold ${muted}`}>
-                      {rackLabel} {rack}
+                    <div className={`text-base font-bold tracking-tight ${dark ? "text-gold" : "text-ink"}`}>
+                      {aisleRowLabel} {aisle.aisleNo}
+                      <span className={`ml-2 text-xs font-normal ${muted}`}>
+                        {aisle.racks.length} {tr("แร็ค", "racks")}
+                      </span>
                     </div>
-                    <div className="space-y-1">
-                      {shelves.map(({ shelf, bins: shelfBins }) => (
-                        <div key={shelf} className="flex items-start gap-2">
-                          <span className={`mt-1.5 w-10 shrink-0 text-[11px] tabular-nums ${muted}`}>
-                            {shelfLabel} {shelf}
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {shelfBins.map((b) => (
-                              <BinCell
-                                key={b.id}
-                                bin={b}
-                                data={data}
-                                onOpen={onOpen}
-                                rank={highlightRank.get(b.id)}
-                              />
+                    <div className="space-y-4">
+                      {aisle.racks.map((rack) => (
+                        <div key={`${col.zone}-${aisle.aisle}-${rack.rack}`} className="min-w-0 space-y-2">
+                          <div
+                            className={`text-sm font-semibold ${dark ? "text-silver-metal" : "text-ink/80"}`}
+                          >
+                            {rackLabel} {rack.rackNo}
+                          </div>
+                          <div className="space-y-1.5">
+                            {rack.levels.map(({ shelf, levelNo, bins: shelfBins }) => (
+                              <div key={shelf} className="flex min-w-0 items-start gap-2">
+                                <span
+                                  className={`mt-1.5 w-[3.5rem] shrink-0 text-xs tabular-nums ${muted}`}
+                                >
+                                  {levelLabel} {levelNo}
+                                </span>
+                                <div
+                                  className="grid min-w-0 flex-1 gap-1"
+                                  style={{
+                                    gridTemplateColumns: `repeat(${slotsPerShelf}, minmax(0, 1fr))`,
+                                  }}
+                                >
+                                  {Array.from({ length: slotsPerShelf }, (_, i) => {
+                                    const b = shelfBins[i];
+                                    return b ? (
+                                      <BinCell
+                                        key={b.id}
+                                        bin={b}
+                                        data={data}
+                                        onOpen={onOpen}
+                                        rank={highlightRank.get(b.id)}
+                                        fluid
+                                      />
+                                    ) : (
+                                      <div
+                                        key={`pad-${shelf}-${i}`}
+                                        className="h-[3.75rem] min-w-0 rounded border border-dashed border-transparent"
+                                        aria-hidden
+                                      />
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             ))}
                           </div>
                         </div>
@@ -411,18 +493,22 @@ function BinCell({
   bin,
   data,
   onOpen,
-  compact = false,
   rank,
+  fluid = false,
 }: {
   bin: Bin;
   data: AppState;
   onOpen: (id: string) => void;
+  /** Kept for call sites; map cells use fluid width in zone columns. */
   compact?: boolean;
   rank?: number;
+  /** Stretch to grid track instead of fixed 6.75rem. */
+  fluid?: boolean;
 }) {
   const { tr, lang } = useT();
   const fill = binFillStats(data, bin);
   const stockLine = shortStockLabel(data, bin, lang);
+  const stockMeta = shortStockMeta(data, bin, fill.pct);
   const golden = bin.ergonomics === "golden";
   const sku = fill.skuId ? data.skus.find((k) => k.id === fill.skuId) : undefined;
   const title = [
@@ -441,8 +527,8 @@ function BinCell({
       type="button"
       title={title}
       onClick={() => onOpen(bin.id)}
-      className={`relative rounded border px-1.5 py-1 text-left leading-tight transition hover:brightness-95 ${
-        compact ? "min-w-[5.5rem] max-w-[9rem]" : "min-w-[4.5rem] max-w-[8rem]"
+      className={`relative box-border flex h-[3.75rem] flex-col overflow-hidden rounded border px-1.5 py-1 text-left leading-tight transition hover:brightness-95 ${
+        fluid ? "w-full min-w-0" : "w-[6.75rem] shrink-0"
       } ${fillClass(fill.pct, bin.active, golden)} ${
         rank
           ? "z-[1] border-gold-deep bg-gold/40 ring-2 ring-gold-deep ring-offset-1"
@@ -457,13 +543,13 @@ function BinCell({
       <div className="font-mono text-[10px] text-muted">{bin.bin}</div>
       {stockLine ? (
         <>
-          <div className="text-[11px] font-semibold">{stockLine}</div>
-          {fill.capacity > 0 ? (
-            <div className="tabular-nums text-[10px] opacity-70">{Math.round(fill.pct)}%</div>
+          <div className="min-w-0 truncate text-[11px] font-semibold">{stockLine}</div>
+          {stockMeta ? (
+            <div className="mt-auto truncate text-[10px] tabular-nums opacity-70">{stockMeta}</div>
           ) : null}
         </>
       ) : (
-        <div className="text-[11px] text-muted">{tr("ว่าง", "Empty")}</div>
+        <div className="mt-auto text-[11px] text-muted">{tr("ว่าง", "Empty")}</div>
       )}
     </button>
   );

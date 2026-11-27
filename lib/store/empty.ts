@@ -1,6 +1,6 @@
 import type { AppState } from "../domain/types";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 7;
 
 export function emptyState(): AppState {
   return {

@@ -42,14 +42,14 @@ const ZONES: ZoneSpec[] = [
   { zone: "R", zoneType: "receiving", aisles: one, racks: one, shelves: ["1"], bins: ["01", "02", "03", "04"], ...big, ergo: () => "floor" },
   { zone: "Q", zoneType: "quarantine", aisles: one, racks: one, shelves: ["1"], bins: ["01", "02", "03", "04"], ...big, ergo: () => "floor" },
   {
-    zone: "A", zoneType: "pickface", aisles: ["01", "02"], racks: ["01", "02"], shelves: ["1", "2", "3"], bins: ["01", "02"],
+    zone: "A", zoneType: "pickface", aisles: ["01", "02"], racks: ["01", "02"], shelves: ["1", "2", "3"], bins: ["01", "02", "03"],
     maxWeightG: 12000, maxVolumeCm3: 100000, maxDimsCm: { l: 60, w: 40, h: 40 },
     ergo: (sh) => (sh === "2" ? "golden" : sh === "3" ? "high" : "normal"),
   },
   {
-    zone: "B", zoneType: "storage", aisles: ["01", "02"], racks: ["01", "02"], shelves: ["1", "2"], bins: ["01", "02", "03"],
+    zone: "B", zoneType: "storage", aisles: ["01", "02"], racks: ["01", "02"], shelves: ["1", "2", "3"], bins: ["01", "02", "03"],
     maxWeightG: 30000, maxVolumeCm3: 250000, maxDimsCm: { l: 80, w: 60, h: 60 },
-    ergo: (sh) => (sh === "1" ? "floor" : "normal"),
+    ergo: (sh) => (sh === "1" ? "floor" : sh === "3" ? "high" : "normal"),
   },
   { zone: "P", zoneType: "pack", aisles: one, racks: one, shelves: ["1"], bins: ["01", "02"], ...big, ergo: () => "normal" },
   { zone: "S", zoneType: "staging", aisles: one, racks: one, shelves: ["1"], bins: ["01", "02", "03", "04"], ...big, ergo: () => "floor" },
@@ -128,46 +128,40 @@ interface ModelSpec {
 }
 
 const BRANDS: Brand[] = [
-  { id: "brand-apparel", code: "SIAM", name: { th: "สยามเบสิกส์", en: "Siam Basics" } },
-  { id: "brand-foot", code: "THAI-FT", name: { th: "ไทยฟุต", en: "Thai Foot" } },
-  { id: "brand-home", code: "HOME", name: { th: "โฮมแวร์", en: "Homeware Co" } },
-  { id: "brand-beauty", code: "BHS", name: { th: "บิวตี้เฮลท์", en: "Beauty Health" } },
+  { id: "brand-bonback", code: "BONBACK", name: { th: "บอนแบค", en: "Bonback" } },
+  { id: "brand-happytrend", code: "HAPPYTREND", name: { th: "แฮปปี้เทรนด์", en: "Happy Trend" } },
 ];
 
 const CATEGORIES: Category[] = [
-  { id: "cat-apparel", code: "APPAREL", name: { th: "เสื้อผ้า/แอคเซสเซอรี", en: "Apparel & accessories" } },
-  { id: "cat-footwear", code: "FOOTWEAR", name: { th: "รองเท้า", en: "Footwear" } },
-  { id: "cat-hardgoods", code: "HARDGOODS", name: { th: "ฮาร์ดกู้ดส์", en: "Hardgoods" } },
-  { id: "cat-beauty", code: "BEAUTY", name: { th: "บิวตี้/อาหารเสริม", en: "Beauty & wellness" } },
+  { id: "cat-bb-original", code: "BB-ORIGINAL", name: { th: "บอนแบค ออริจินัล", en: "Bonback Original" } },
+  { id: "cat-bb-collagen", code: "BB-COLLAGEN", name: { th: "บอนแบค คอลลาเจน", en: "Bonback Collagen" } },
+  { id: "cat-bb-ginseng", code: "BB-GINSENG", name: { th: "บอนแบค โสม", en: "Bonback Ginseng" } },
+  { id: "cat-ht-coffee", code: "HT-COFFEE", name: { th: "กาแฟ Happy Trend", en: "Happy Trend Coffee" } },
 ];
 
 const STORAGE_POLICIES: StoragePolicy[] = [
-  // Beauty → storage zone B (keep away from pickface overcrowding)
-  { id: "pol-beauty", brandId: "brand-beauty", categoryId: "cat-beauty", preferredZones: ["B"], priority: 10 },
-  // Apparel brand → pickface A
-  { id: "pol-apparel", brandId: "brand-apparel", preferredZones: ["A"], priority: 5 },
-  // Footwear → storage B aisle 02
-  { id: "pol-footwear", categoryId: "cat-footwear", preferredZones: ["B"], preferredAisles: ["02"], priority: 5 },
-  // Hardgoods → storage B
-  { id: "pol-hard", categoryId: "cat-hardgoods", preferredZones: ["B"], priority: 1 },
+  { id: "pol-bb-original", brandId: "brand-bonback", categoryId: "cat-bb-original", preferredZones: ["A"], priority: 10 },
+  { id: "pol-bb-collagen", brandId: "brand-bonback", categoryId: "cat-bb-collagen", preferredZones: ["B"], priority: 10 },
+  { id: "pol-bb-ginseng", brandId: "brand-bonback", categoryId: "cat-bb-ginseng", preferredZones: ["B"], priority: 8 },
+  { id: "pol-ht-coffee", brandId: "brand-happytrend", categoryId: "cat-ht-coffee", preferredZones: ["A", "B"], priority: 5 },
 ];
 
-const BLK: [string, string] = ["ดำ", "Black"];
-const WHT: [string, string] = ["ขาว", "White"];
-
+/** Bonback / Happy Trend catalog — beverages arrive in lots with expiry. */
 const MODELS: ModelSpec[] = [
-  { model: "TEE-001", nameTh: "เสื้อยืดคอกลม", nameEn: "Basic Crew T-Shirt", variants: ["S", "M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "WHT", color: WHT, size }]), dims: { l: 25, w: 20, h: 3 }, weightG: 220, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
-  { model: "HOO-001", nameTh: "ฮู้ดดี้ผ้าสำลี", nameEn: "Fleece Hoodie", variants: ["M", "L"].flatMap((size) => [{ key: "BLK", color: BLK, size }, { key: "GRY", color: ["เทา", "Gray"] as [string, string], size }]), dims: { l: 35, w: 28, h: 8 }, weightG: 650, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
-  { model: "CAP-001", nameTh: "หมวกแก๊ป", nameEn: "Baseball Cap", variants: [{ key: "BLK", color: BLK }, { key: "NVY", color: ["กรมท่า", "Navy"] as [string, string] }], dims: { l: 25, w: 20, h: 12 }, weightG: 120, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2", brand: "brand-apparel", category: "cat-apparel" },
-  { model: "SOC-001", nameTh: "ถุงเท้า 3 คู่", nameEn: "Socks 3-pack", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 20, w: 12, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-1", brand: "brand-apparel", category: "cat-apparel" },
-  { model: "MUG-001", nameTh: "แก้วเซรามิก", nameEn: "Ceramic Mug", variants: [{ key: "WHT", color: WHT }, { key: "BLK", color: BLK }], dims: { l: 12, w: 12, h: 11 }, weightG: 380, sizeClass: "M", packClass: "box", velocity: "C", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
-  { model: "BTL-001", nameTh: "กระบอกน้ำสแตนเลส", nameEn: "Steel Bottle", variants: [{ key: "SLV", color: ["เงิน", "Silver"] as [string, string] }, { key: "BLK", color: BLK }], dims: { l: 28, w: 8, h: 8 }, weightG: 420, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
-  { model: "SHO-001", nameTh: "รองเท้าผ้าใบ", nameEn: "Canvas Sneaker", variants: ["40", "42"].flatMap((size) => [{ key: "WHT", color: WHT, size }, { key: "BLK", color: BLK, size }]), dims: { l: 33, w: 22, h: 13 }, weightG: 850, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-2", brand: "brand-foot", category: "cat-footwear" },
-  { model: "SRM-001", nameTh: "เซรั่มบำรุงผิว 30 มล.", nameEn: "Face Serum 30 ml", variants: [{}], dims: { l: 12, w: 5, h: 5 }, weightG: 110, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 90 },
-  { model: "SUN-001", nameTh: "กันแดด SPF50", nameEn: "Sunscreen SPF50", variants: [{}], dims: { l: 15, w: 5, h: 4 }, weightG: 90, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 90 },
-  { model: "BAR-001", nameTh: "โปรตีนบาร์ (กล่อง 12)", nameEn: "Protein Bar (box of 12)", variants: [{}], dims: { l: 25, w: 15, h: 8 }, weightG: 800, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-4", brand: "brand-beauty", category: "cat-beauty", expiry: 60 },
-  { model: "BAG-001", nameTh: "กระเป๋าผ้า", nameEn: "Canvas Tote Bag", variants: [{}], dims: { l: 30, w: 25, h: 4 }, weightG: 180, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2", brand: "brand-apparel", category: "cat-apparel" },
-  { model: "PWR-001", nameTh: "พาวเวอร์แบงค์ 10000 mAh", nameEn: "Power Bank 10000 mAh", variants: [{}], dims: { l: 15, w: 8, h: 3 }, weightG: 240, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-3", brand: "brand-home", category: "cat-hardgoods" },
+  { model: "BB-ORG-42-6P", nameTh: "บอนแบค ออริจินัล 42 มล. (6 ขวด)", nameEn: "Bonback Original 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 900, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
+  { model: "BB-ORG-75-6P", nameTh: "บอนแบค ออริจินัล 75 มล. (6 ขวด)", nameEn: "Bonback Original 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1400, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
+  { model: "BB-ORG-200-3P", nameTh: "บอนแบค ออริจินัล 200 มล. (3 ขวด)", nameEn: "Bonback Original 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
+  { model: "BB-COL-42-6P", nameTh: "บอนแบค คอลลาเจน 42 มล. (6 ขวด)", nameEn: "Bonback Collagen 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 920, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
+  { model: "BB-COL-200-3P", nameTh: "บอนแบค คอลลาเจน 200 มล. (3 ขวด)", nameEn: "Bonback Collagen 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1850, sizeClass: "L", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
+  { model: "BB-COL-200-6P", nameTh: "บอนแบค คอลลาเจน 200 มล. (6 ขวด)", nameEn: "Bonback Collagen 200 ml (6-pack)", variants: [{}], dims: { l: 28, w: 20, h: 16 }, weightG: 3600, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
+  { model: "BB-COL-250-3P", nameTh: "บอนแบค คอลลาเจน 250 มล. (3 ขวด)", nameEn: "Bonback Collagen 250 ml (3-pack)", variants: [{}], dims: { l: 24, w: 16, h: 15 }, weightG: 2100, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
+  { model: "BB-GIN-42-6P", nameTh: "บอนแบค โสม 42 มล. (6 ขวด)", nameEn: "Bonback Ginseng 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 910, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
+  { model: "BB-GIN-42-12P", nameTh: "บอนแบค โสม 42 มล. (12 ขวด)", nameEn: "Bonback Ginseng 42 ml (12-pack)", variants: [{}], dims: { l: 28, w: 18, h: 12 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
+  { model: "BB-GIN-75-6P", nameTh: "บอนแบค โสม 75 มล. (6 ขวด)", nameEn: "Bonback Ginseng 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1450, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
+  // Happy Trend retail packs are 20 sachets (often sold as 5-pack sets on PO).
+  { model: "HT-CF-ORIG-20S", nameTh: "กาแฟ Happy Trend สูตรดั้งเดิม (20 ซอง)", nameEn: "Happy Trend Coffee Original (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 420, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
+  { model: "HT-CF-LATTE-20S", nameTh: "กาแฟ Happy Trend ลาเต้ (20 ซอง)", nameEn: "Happy Trend Latte (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
+  { model: "HT-CF-MOCHA-20S", nameTh: "กาแฟ Happy Trend มอคค่า (20 ซอง)", nameEn: "Happy Trend Mocha (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
 ];
 
 function buildSkus(s: AppState): void {
@@ -176,6 +170,12 @@ function buildSkus(s: AppState): void {
     for (const v of m.variants) {
       i += 1;
       const code = [m.model, v.key, v.size].filter(Boolean).join("-");
+      const zone =
+        m.category === "cat-bb-original" || m.category === "cat-ht-coffee"
+          ? m.velocity === "A"
+            ? "A"
+            : "B"
+          : "B";
       s.skus.push({
         id: `sku-${String(i).padStart(3, "0")}`,
         code,
@@ -189,13 +189,13 @@ function buildSkus(s: AppState): void {
         sizeClass: m.sizeClass,
         packClass: m.packClass,
         velocity: m.velocity,
-        tracksLot: !!m.expiry,
-        tracksExpiry: !!m.expiry,
+        tracksLot: true,
+        tracksExpiry: true,
         minShelfLifeDays: m.expiry,
         supplierId: m.supplier,
         brandId: m.brand,
         categoryId: m.category,
-        location: m.category === "cat-apparel" ? "A" : "B",
+        location: zone,
         minQty: m.velocity === "A" ? 10 : m.velocity === "B" ? 5 : 2,
         maxQty: m.velocity === "A" ? 120 : m.velocity === "B" ? 60 : 30,
         active: true,
@@ -205,10 +205,8 @@ function buildSkus(s: AppState): void {
 }
 
 const SUPPLIERS: Supplier[] = [
-  { id: "sup-1", name: { th: "บจก. สยามการ์เมนต์", en: "Siam Garment Co." }, rtvContact: "claims@siamgarment.example" },
-  { id: "sup-2", name: { th: "หจก. ไทยฟุตแวร์", en: "Thai Footwear Ltd." }, rtvContact: "rtv@thaifootwear.example" },
-  { id: "sup-3", name: { th: "บจก. โฮมแวร์ เอเชีย", en: "Homeware Asia" }, rtvContact: "rtv@homeware.example" },
-  { id: "sup-4", name: { th: "บจก. บิวตี้เฮลท์ ซัพพลาย", en: "Beauty & Health Supply" }, rtvContact: "claims@bhs.example" },
+  { id: "sup-1", name: { th: "บจก. บอนแบค", en: "Bonback Co., Ltd." }, rtvContact: "claims@bonback.example" },
+  { id: "sup-2", name: { th: "บจก. แฮปปี้เทรนด์", en: "Happy Trend Co., Ltd." }, rtvContact: "rtv@happytrend.example" },
 ];
 
 /* ------------------------------- stock ------------------------------- */
@@ -251,55 +249,72 @@ function seedStock(s: AppState, ctx: Ctx, date: string): void {
     }
     return best ? { bin: best, qty: bestCap } : undefined;
   };
+  /** Scarce SKU for allocation “awaiting stock” demos. */
   const override: Record<string, number> = {
-    "SHO-001-BLK-40": 1,
-    "SHO-001-BLK-42": 3,
-    "MUG-001-BLK": 4,
+    "HT-CF-LATTE-20S": 1,
+    "HT-CF-MOCHA-20S": 3,
+    "BB-ORG-200-3P": 4,
   };
 
-  s.skus.forEach((sku, idx) => {
-    if (sku.tracksExpiry) {
-      const lots =
-        sku.modelCode === "BAR-001"
-          ? [
-              { lot: "BR-2606A", exp: addDays(date, 30), qty: 10, ago: 120 }, // too close to expiry (<60d)
-              { lot: "BR-2611B", exp: addDays(date, 150), qty: 36, ago: 60 },
-              { lot: "BR-2704C", exp: addDays(date, 300), qty: 36, ago: 20 },
-            ]
-          : [
-              { lot: `${sku.modelCode.slice(0, 2)}-2606A`, exp: addDays(date, 45), qty: 12, ago: 150 }, // too close (<90d)
-              { lot: `${sku.modelCode.slice(0, 2)}-2701B`, exp: addDays(date, 200), qty: 30, ago: 70 },
-              { lot: `${sku.modelCode.slice(0, 2)}-2705C`, exp: addDays(date, 400), qty: 25, ago: 15 },
-            ];
-      for (const l of lots) {
-        const spot = place(sku.velocity, sku, l.qty);
-        if (!spot) continue;
-        addStock(s, { skuId: sku.id, lotNo: l.lot, expiryDate: l.exp, receivedAt: at(l.ago), binId: spot.bin.id, status: "sellable", qty: spot.qty });
-      }
-      return;
-    }
-    const base = sku.velocity === "A" ? 40 : sku.velocity === "B" ? 18 : 10;
-    const spread = sku.velocity === "A" ? 40 : sku.velocity === "B" ? 22 : 15;
-    const spot = place(sku.velocity, sku, override[sku.code] ?? base + ((idx * 7) % spread));
-    if (!spot) return;
-    const b = spot.bin;
-    const qty = spot.qty;
-    // Older FIFO lot first, then a newer lot, in the same bin.
-    const half = Math.floor(qty / 2);
-    if (qty >= 4 && !(sku.code in override)) {
-      addStock(s, { skuId: sku.id, lotNo: "LOT-2609", receivedAt: at(45), binId: b.id, status: "sellable", qty: half });
-      addStock(s, { skuId: sku.id, lotNo: "LOT-2610", receivedAt: at(12), binId: b.id, status: "sellable", qty: qty - half });
-    } else {
-      addStock(s, { skuId: sku.id, lotNo: "LOT-2610", receivedAt: at(12), binId: b.id, status: "sellable", qty });
-    }
+  // Place scarce overrides first so bins still have room for demo ATP.
+  const orderedSkus = [...s.skus].sort((a, b) => {
+    const ao = a.code in override ? 0 : 1;
+    const bo = b.code in override ? 0 : 1;
+    return ao - bo;
   });
+  for (const sku of orderedSkus) {
+    const prefix = sku.modelCode.replace(/[^A-Z]/gi, "").slice(0, 2).toUpperCase() || "BB";
+    const lots =
+      sku.code === "BB-COL-42-6P"
+        ? [
+            { lot: "BC-2606A", exp: addDays(date, 30), qty: 10, ago: 120 },
+            { lot: "BC-2611B", exp: addDays(date, 150), qty: 36, ago: 60 },
+            { lot: "BC-2704C", exp: addDays(date, 300), qty: 36, ago: 20 },
+          ]
+        : sku.code in override
+          ? [{ lot: `${prefix}-2610`, exp: addDays(date, 500), qty: override[sku.code], ago: 12 }]
+          : [
+              { lot: `${prefix}-2606A`, exp: addDays(date, 45), qty: 12, ago: 150 },
+              { lot: `${prefix}-2701B`, exp: addDays(date, 200), qty: 30, ago: 70 },
+              { lot: `${prefix}-2705C`, exp: addDays(date, 400), qty: 25, ago: 15 },
+            ];
+    for (const l of lots) {
+      const spot = place(sku.velocity, sku, l.qty);
+      if (!spot) continue;
+      addStock(s, {
+        skuId: sku.id,
+        lotNo: l.lot,
+        expiryDate: l.exp,
+        receivedAt: at(l.ago),
+        binId: spot.bin.id,
+        status: "sellable",
+        qty: spot.qty,
+      });
+    }
+  }
 
   // Held / quarantined stock from earlier inspections.
   const qBins = bins((b) => b.zoneType === "quarantine");
-  const tee = s.skus.find((k) => k.code === "TEE-001-WHT-M")!;
-  const mug = s.skus.find((k) => k.code === "MUG-001-WHT")!;
-  addStock(s, { skuId: tee.id, lotNo: "LOT-2608", receivedAt: at(30), binId: qBins[0].id, status: "quarantine", qty: 6 });
-  addStock(s, { skuId: mug.id, lotNo: "LOT-2610", receivedAt: at(9), binId: qBins[1].id, status: "hold", qty: 4 });
+  const org = s.skus.find((k) => k.code === "BB-ORG-75-6P")!;
+  const coffee = s.skus.find((k) => k.code === "HT-CF-ORIG-20S")!;
+  addStock(s, {
+    skuId: org.id,
+    lotNo: "BB-2608Q",
+    expiryDate: addDays(date, 120),
+    receivedAt: at(30),
+    binId: qBins[0].id,
+    status: "quarantine",
+    qty: 6,
+  });
+  addStock(s, {
+    skuId: coffee.id,
+    lotNo: "HT-2610H",
+    expiryDate: addDays(date, 200),
+    receivedAt: at(9),
+    binId: qBins[1].id,
+    status: "hold",
+    qty: 4,
+  });
 
   for (const r of s.stock.filter((x) => x.status === "sellable")) {
     pushLedger(s, ctx, { type: "putaway", skuId: r.skuId, lotNo: r.lotNo, toBinId: r.binId, qty: r.qty, note: "seed" });
@@ -317,12 +332,71 @@ function seedInbound(s: AppState, ctx: Ctx, date: string): void {
     dock: string;
     lines: { code: string; qty: number; lot?: string; exp?: number }[];
   }[] = [
-    { asnNo: "ASN-2611-001", supplier: "sup-1", day: 0, dock: "D1", lines: [{ code: "TEE-001-BLK-S", qty: 40 }, { code: "TEE-001-BLK-M", qty: 60 }, { code: "TEE-001-WHT-L", qty: 50 }] },
-    { asnNo: "ASN-2611-002", supplier: "sup-2", day: 0, dock: "D2", lines: [{ code: "CAP-001-BLK", qty: 60 }, { code: "SHO-001-WHT-40", qty: 24 }, { code: "SHO-001-BLK-40", qty: 12 }] },
-    { asnNo: "ASN-2611-003", supplier: "sup-4", day: 0, dock: "D1", lines: [{ code: "SRM-001", qty: 48, lot: "SR-2712A", exp: 420 }, { code: "SUN-001", qty: 36, lot: "SU-2712B", exp: 400 }] },
-    { asnNo: "ASN-2611-004", supplier: "sup-3", day: 0, dock: "D3", lines: [{ code: "MUG-001-WHT", qty: 30 }, { code: "BTL-001-SLV", qty: 24 }, { code: "PWR-001", qty: 20 }] },
-    { asnNo: "ASN-2611-005", supplier: "sup-1", day: 1, dock: "D2", lines: [{ code: "HOO-001-BLK-M", qty: 20 }, { code: "HOO-001-GRY-L", qty: 20 }, { code: "SOC-001-WHT", qty: 100 }] },
-    { asnNo: "ASN-2611-006", supplier: "sup-4", day: 1, dock: "D3", lines: [{ code: "BAR-001", qty: 60, lot: "BR-2808A", exp: 300 }] },
+    {
+      asnNo: "ASN-2611-001",
+      supplier: "sup-1",
+      day: 0,
+      dock: "D1",
+      lines: [
+        { code: "BB-ORG-42-6P", qty: 40, lot: "BB-ORG-2711A", exp: 300 },
+        { code: "BB-ORG-75-6P", qty: 60, lot: "BB-ORG-2711B", exp: 300 },
+        { code: "BB-ORG-200-3P", qty: 30, lot: "BB-ORG-2711C", exp: 280 },
+      ],
+    },
+    {
+      asnNo: "ASN-2611-002",
+      supplier: "sup-1",
+      day: 0,
+      dock: "D2",
+      lines: [
+        { code: "BB-COL-42-6P", qty: 48, lot: "BB-COL-2711A", exp: 300 },
+        { code: "BB-COL-200-3P", qty: 36, lot: "BB-COL-2711B", exp: 280 },
+        { code: "BB-COL-250-3P", qty: 24, lot: "BB-COL-2711C", exp: 280 },
+      ],
+    },
+    {
+      asnNo: "ASN-2611-003",
+      supplier: "sup-1",
+      day: 0,
+      dock: "D1",
+      lines: [
+        { code: "BB-GIN-42-6P", qty: 48, lot: "BB-GIN-2711A", exp: 300 },
+        { code: "BB-GIN-75-6P", qty: 36, lot: "BB-GIN-2711B", exp: 280 },
+      ],
+    },
+    {
+      asnNo: "ASN-2611-004",
+      supplier: "sup-2",
+      day: 0,
+      dock: "D3",
+      // PO qty = packs; each pack is 20 sachets (e.g. 25 packs = 500 sachets).
+      lines: [
+        { code: "HT-CF-ORIG-20S", qty: 25, lot: "HT-ORIG-2711A", exp: 400 },
+        { code: "HT-CF-LATTE-20S", qty: 15, lot: "HT-LAT-2711A", exp: 400 },
+        { code: "HT-CF-MOCHA-20S", qty: 10, lot: "HT-MOC-2711A", exp: 400 },
+      ],
+    },
+    {
+      asnNo: "ASN-2611-005",
+      supplier: "sup-1",
+      day: 1,
+      dock: "D2",
+      lines: [
+        { code: "BB-COL-200-6P", qty: 20, lot: "BB-COL-2712A", exp: 320 },
+        { code: "BB-GIN-42-12P", qty: 20, lot: "BB-GIN-2712A", exp: 320 },
+        { code: "BB-ORG-42-6P", qty: 50, lot: "BB-ORG-2712A", exp: 320 },
+      ],
+    },
+    {
+      asnNo: "ASN-2611-006",
+      supplier: "sup-2",
+      day: 1,
+      dock: "D3",
+      lines: [
+        { code: "HT-CF-MOCHA-20S", qty: 20, lot: "HT-MOC-2712A", exp: 420 },
+        { code: "HT-CF-ORIG-20S", qty: 15, lot: "HT-ORIG-2712A", exp: 420 },
+      ],
+    },
   ];
   for (const d of defs) {
     const poId = nextId(s, "po");

@@ -77,7 +77,7 @@ describe("scan parsing and validation", () => {
 
   it("resolves SKUs and bins and rejects the wrong kind", () => {
     const s = fresh();
-    const sku = skuByCode(s, "TEE-001-BLK-M");
+    const sku = skuByCode(s, "HT-CF-ORIG-20S");
     expect(resolveSku(s, sku.barcodes[0]).ok).toBe(true);
     const unknown = resolveSku(s, "0000000000000");
     expect(unknown.ok).toBe(false);
@@ -85,7 +85,7 @@ describe("scan parsing and validation", () => {
     expect(resolveBin(s, bin.barcode).ok).toBe(true);
     const skuAsBin = resolveBin(s, sku.barcodes[0]);
     expect(skuAsBin.ok).toBe(false);
-    const wrongItem = validateScan(s, skuByCode(s, "TEE-001-WHT-M").barcodes[0], { kind: "sku", skuId: sku.id });
+    const wrongItem = validateScan(s, skuByCode(s, "BB-ORG-75-6P").barcodes[0], { kind: "sku", skuId: sku.id });
     expect(!wrongItem.ok && wrongItem.code).toBe("WRONG_ITEM");
     const wrongBin = validateScan(s, bin.barcode, { kind: "bin", binId: s.bins[1].id });
     expect(!wrongBin.ok && wrongBin.code).toBe("WRONG_BIN");

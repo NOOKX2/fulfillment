@@ -75,8 +75,8 @@ export function createSkuLocation(
   if (!Number.isFinite(input.minQty) || input.minQty < 0) return fail("INVALID_INPUT", "minQty");
   if (!Number.isFinite(input.maxQty) || input.maxQty < 0) return fail("INVALID_INPUT", "maxQty");
   if (input.minQty > input.maxQty) return fail("INVALID_INPUT", "minMax");
-  const brandId = s.brands[0]?.id ?? "brand-apparel";
-  const categoryId = s.categories[0]?.id ?? "cat-apparel";
+  const brandId = s.brands[0]?.id ?? "brand-bonback";
+  const categoryId = s.categories[0]?.id ?? "cat-bb-original";
   const supplierId = s.suppliers[0]?.id ?? "sup-1";
   if (!s.brands.some((b) => b.id === brandId)) {
     s.brands.push({ id: brandId, code: "GEN", name: { th: "ทั่วไป", en: "General" } });

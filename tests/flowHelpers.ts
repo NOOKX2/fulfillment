@@ -21,7 +21,7 @@ export function packedState(n = 3) {
       carrier: "flash",
       shipByHours: 24,
       paid: true,
-      lines: [{ skuCode: "TEE-001-BLK-M", qty: 1, unitPrice: 100 }],
+      lines: [{ skuCode: "HT-CF-ORIG-20S", qty: 1, unitPrice: 100 }],
     });
   }
   must(buildWaves(s, ctx()));
@@ -32,12 +32,12 @@ export function packedState(n = 3) {
     const t = currentTaskOf(s, wave.id)!;
     if (!t.binScanned) must(pickScan(s, ctx(), { waveId: wave.id, raw: s.bins.find((b) => b.id === t.binId)!.barcode }));
     while (t.status === "pending") {
-      must(pickScan(s, ctx(), { waveId: wave.id, raw: skuByCode(s, "TEE-001-BLK-M").barcodes[0] }));
+      must(pickScan(s, ctx(), { waveId: wave.id, raw: skuByCode(s, "HT-CF-ORIG-20S").barcodes[0] }));
     }
   }
   for (const o of s.orders) {
     const { sessionId } = must(startPackSession(s, ctx(), { orderId: o.id }));
-    must(packScan(s, ctx(), { sessionId, raw: skuByCode(s, "TEE-001-BLK-M").barcodes[0] }));
+    must(packScan(s, ctx(), { sessionId, raw: skuByCode(s, "HT-CF-ORIG-20S").barcodes[0] }));
     must(issueLabel(s, ctx(), { sessionId, boxSize: "ENV_S" }));
   }
   return s;

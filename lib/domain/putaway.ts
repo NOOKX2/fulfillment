@@ -184,7 +184,7 @@ export function resuggest(s: AppState, taskId: ID): Result<void> {
   return ok();
 }
 
-/** Step 1 of the two-scan putaway: scan the item barcode. */
+/** Optional item confirm (kept for callers that still verify SKU). Putaway itself only needs a bin. */
 export function putawayScanItem(
   s: AppState,
   _ctx: Ctx,
@@ -193,19 +193,20 @@ export function putawayScanItem(
   const task = s.putaway.find((t) => t.id === input.taskId);
   if (!task) return fail("TASK_NOT_FOUND");
   if (task.status === "completed" || task.status === "cancelled") return fail("TASK_DONE");
-  // A bin label scanned first is a scan-order error.
   const bin = resolveBin(s, input.raw);
   if (bin.ok) return fail("SCAN_ORDER");
   const sku = resolveSku(s, input.raw);
   if (!sku.ok) return fail(sku.code, sku.detail);
   if (sku.entity.id !== task.skuId) return fail("WRONG_ITEM");
-  assertTransition("putaway", putawayMachine, task.status, "in_progress");
-  task.status = "in_progress";
+  if (task.status === "suggested") {
+    assertTransition("putaway", putawayMachine, task.status, "in_progress");
+    task.status = "in_progress";
+  }
   task.scannedItemOk = true;
   return ok();
 }
 
-/** Step 2: scan the bin label. Completes the task and writes the real location. */
+/** Confirm destination bin. Completes the task and writes the real location (no prior item scan). */
 export function putawayScanBin(
   s: AppState,
   ctx: Ctx,
@@ -214,7 +215,6 @@ export function putawayScanBin(
   const task = s.putaway.find((t) => t.id === input.taskId);
   if (!task) return fail("TASK_NOT_FOUND");
   if (task.status === "completed" || task.status === "cancelled") return fail("TASK_DONE");
-  if (!task.scannedItemOk) return fail("SCAN_ORDER");
   const sku = skuById(s, task.skuId);
   if (!sku) return fail("SKU_NOT_FOUND");
 

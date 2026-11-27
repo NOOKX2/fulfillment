@@ -36,8 +36,8 @@ function setup() {
   s.reservations = [];
   s.allocations = [];
   s.stock.forEach((r) => (r.qtyAllocated = 0));
-  const a = createOrder(s, ctx(), payload([{ skuCode: "TEE-001-BLK-M", qty: 1 }]));
-  const b = createOrder(s, ctx(), payload([{ skuCode: "TEE-001-BLK-M", qty: 1 }]));
+  const a = createOrder(s, ctx(), payload([{ skuCode: "HT-CF-ORIG-20S", qty: 1 }]));
+  const b = createOrder(s, ctx(), payload([{ skuCode: "HT-CF-ORIG-20S", qty: 1 }]));
   return { s, a, b };
 }
 
@@ -101,7 +101,7 @@ describe("pack poka-yoke", () => {
 
   it("blocks the label on a wrong item, latches the red light, and releases on the right item", () => {
     const { s, sessionId } = packReady();
-    const wrong = skuByCode(s, "TEE-001-WHT-M");
+    const wrong = skuByCode(s, "BB-ORG-75-6P");
     const r = packScan(s, ctx(), { sessionId, raw: wrong.barcodes[0] });
     expect(!r.ok && r.code).toBe("PACK_MISMATCH");
     const session = s.packSessions[0];
@@ -109,7 +109,7 @@ describe("pack poka-yoke", () => {
     expect(session.status).toBe("blocked");
     const early = issueLabel(s, ctx(), { sessionId, boxSize: "ENV_S" });
     expect(!early.ok && early.code).toBe("LABEL_BLOCKED");
-    must(packScan(s, ctx(), { sessionId, raw: skuByCode(s, "TEE-001-BLK-M").barcodes[0] }));
+    must(packScan(s, ctx(), { sessionId, raw: skuByCode(s, "HT-CF-ORIG-20S").barcodes[0] }));
     expect(session.redLightOn).toBe(false);
     expect(session.status).toBe("verified");
     const label = must(issueLabel(s, ctx(), { sessionId, boxSize: "ENV_S" }));
@@ -118,20 +118,20 @@ describe("pack poka-yoke", () => {
 
   it("needs a supervisor after three mismatches and the guard lives in the domain", () => {
     const { s, sessionId } = packReady();
-    const wrong = skuByCode(s, "TEE-001-WHT-M").barcodes[0];
+    const wrong = skuByCode(s, "BB-ORG-75-6P").barcodes[0];
     for (let i = 0; i < 3; i++) packScan(s, ctx(), { sessionId, raw: wrong });
-    const r = packScan(s, ctx(), { sessionId, raw: skuByCode(s, "TEE-001-BLK-M").barcodes[0] });
+    const r = packScan(s, ctx(), { sessionId, raw: skuByCode(s, "HT-CF-ORIG-20S").barcodes[0] });
     expect(!r.ok && r.code).toBe("SUPERVISOR_REQUIRED");
     const clear = packClearAlarm(s, { sessionId });
     expect(clear.ok).toBe(false);
     must(packSupervisorOverride(s, ctx("2026-11-04T03:05:00.000Z"), { sessionId, reason: "ป้ายบาร์โค้ดซีด" }));
-    must(packScan(s, ctx("2026-11-04T03:06:00.000Z"), { sessionId, raw: skuByCode(s, "TEE-001-BLK-M").barcodes[0] }));
+    must(packScan(s, ctx("2026-11-04T03:06:00.000Z"), { sessionId, raw: skuByCode(s, "HT-CF-ORIG-20S").barcodes[0] }));
     expect(s.packSessions[0].status).toBe("verified");
   });
 
   it("reports the over-quantity reason when a finished item is scanned again", () => {
     const { s, sessionId } = packReady();
-    const right = skuByCode(s, "TEE-001-BLK-M").barcodes[0];
+    const right = skuByCode(s, "HT-CF-ORIG-20S").barcodes[0];
     must(packScan(s, ctx(), { sessionId, raw: right }));
     const r = packScan(s, ctx(), { sessionId, raw: right });
     expect(!r.ok && r.code).toBe("PACK_MISMATCH");

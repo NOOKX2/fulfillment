@@ -155,15 +155,13 @@ export function PutawayBoard() {
     let ok = 0;
     let failed = 0;
     for (const t of shortcutTasks) {
-      const sku = data.skus.find((k) => k.id === t.skuId);
       const bin = data.bins.find((b) => b.id === t.suggestions[0]?.binId);
-      if (!sku || !bin) {
+      if (!bin) {
         failed++;
         continue;
       }
-      const first = t.scannedItemOk ? { ok: true } : actions.putawayItem({ taskId: t.id, raw: sku.barcodes[0] });
-      const second = first.ok ? actions.putawayBin({ taskId: t.id, raw: bin.barcode }) : first;
-      if (second.ok) ok++;
+      const res = actions.putawayBin({ taskId: t.id, raw: bin.barcode });
+      if (res.ok) ok++;
       else failed++;
     }
     setShortcutResult({ ok, failed });

@@ -259,12 +259,12 @@ export function AsnDetail({
           <span
             aria-disabled="true"
             title={tr(
-              "รอฝั่ง PDA สแกนสินค้าเข้าช่องคลัง",
-              "Waiting for PDA to scan items into warehouse bins",
+              "รอฝั่ง PDA เลือกช่องเก็บเข้าคลัง",
+              "Waiting for PDA to put items into warehouse bins",
             )}
             className={`${pillBtn} cursor-default border border-dashed border-ink/30 bg-silver text-muted`}
           >
-            {tr("รอ PDA สแกน", "Awaiting PDA scan")}
+            {tr("รอ PDA เก็บ", "Awaiting PDA putaway")}
           </span>
         )}
       </nav>

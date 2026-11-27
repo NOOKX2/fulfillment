@@ -20,7 +20,7 @@ const payload = (code: string, qty: number, extra: Partial<(typeof ORDER_POOL)[n
 describe("reserve / allocate", () => {
   it("never oversells the last unit: second paid order waits for stock", () => {
     const s = fresh();
-    const code = "SHO-001-BLK-40";
+    const code = "HT-CF-LATTE-20S";
     const avail = atpOf(s, code);
     expect(avail).toBeGreaterThan(0);
     const a = createOrder(s, ctx(), payload(code, avail));
@@ -34,7 +34,7 @@ describe("reserve / allocate", () => {
 
   it("cancelling releases the reservation and the waiting order takes the unit", () => {
     const s = fresh();
-    const code = "SHO-001-BLK-40";
+    const code = "HT-CF-LATTE-20S";
     const avail = atpOf(s, code);
     const a = createOrder(s, ctx(), payload(code, avail));
     const b = createOrder(s, ctx(), payload(code, 1));
@@ -45,7 +45,7 @@ describe("reserve / allocate", () => {
 
   it("unpaid orders do not lock stock until paid", () => {
     const s = fresh();
-    const code = "MUG-001-WHT";
+    const code = "BB-ORG-200-3P";
     const before = atpOf(s, code);
     const o = createOrder(s, ctx(), payload(code, 2, { paid: false }));
     expect(o.status).toBe("awaiting_payment");
@@ -57,11 +57,12 @@ describe("reserve / allocate", () => {
 
   it("allocates FIFO for plain SKUs (oldest receipt first)", () => {
     const s = fresh();
-    const k = skuByCode(s, "TEE-001-BLK-M");
+    const k = skuByCode(s, "BB-ORG-42-6P");
+    k.tracksExpiry = false; // FIFO path (lot-tracked beverages still ordered by receipt age)
     const bin = s.bins.find((b) => b.zoneType === "pickface" || b.zoneType === "storage")!;
     const total = s.stock.filter((r) => r.skuId === k.id && r.status === "sellable").reduce((n, r) => n + r.qty, 0);
     addStock(s, { skuId: k.id, lotNo: "OLD", receivedAt: "2020-01-01T00:00:00.000Z", binId: bin.id, status: "sellable", qty: 3 });
-    const o = createOrder(s, ctx(), payload("TEE-001-BLK-M", 2));
+    const o = createOrder(s, ctx(), payload("BB-ORG-42-6P", 2));
     must(allocateOrder(s, ctx(), o.id));
     const alloc = s.allocations.filter((a) => a.orderId === o.id);
     expect(alloc[0].lotNo).toBe("OLD");
@@ -70,14 +71,15 @@ describe("reserve / allocate", () => {
 
   it("allocates FEFO for expiry-tracked SKUs and skips near-expiry lots", () => {
     const s = fresh();
-    const k = skuByCode(s, "SRM-001");
+    const k = skuByCode(s, "BB-COL-42-6P");
+    k.minShelfLifeDays = 60;
     const bin = s.bins.find((b) => b.zoneType === "pickface" || b.zoneType === "storage")!;
     // wipe existing sellable stock so only our lots exist
     s.stock = s.stock.filter((r) => !(r.skuId === k.id));
     addStock(s, { skuId: k.id, lotNo: "LATE", expiryDate: "2027-12-01", receivedAt: "2026-01-01T00:00:00.000Z", binId: bin.id, status: "sellable", qty: 5 });
     addStock(s, { skuId: k.id, lotNo: "SOON", expiryDate: "2027-03-01", receivedAt: "2026-06-01T00:00:00.000Z", binId: bin.id, status: "sellable", qty: 5 });
     addStock(s, { skuId: k.id, lotNo: "NEAR", expiryDate: "2026-11-10", receivedAt: "2025-01-01T00:00:00.000Z", binId: bin.id, status: "sellable", qty: 5 });
-    const o = createOrder(s, ctx(), payload("SRM-001", 6));
+    const o = createOrder(s, ctx(), payload("BB-COL-42-6P", 6));
     expect(o.status).toBe("paid_reserved");
     must(allocateOrder(s, ctx(), o.id));
     const lots = s.allocations.filter((a) => a.orderId === o.id).map((a) => [a.lotNo, a.qty]);

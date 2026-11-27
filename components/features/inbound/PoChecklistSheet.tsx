@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PrintSheet } from "@/components/print/PrintSheet";
 import { Button } from "@/components/ui/Button";
 import { localDate } from "@/lib/clock";
-import { skuLabel } from "@/lib/domain/format";
+import { poQtyLabel, skuLabel } from "@/lib/domain/format";
 import { useT } from "@/lib/i18n/useT";
 import { useWms } from "@/lib/store/store";
 
@@ -25,6 +25,7 @@ export function PoChecklistSheet({ asnId }: { asnId: string }) {
       code: sku?.code ?? ln.skuId,
       name: skuLabel(sku, lang),
       qty: ln.qty,
+      qtyLabel: poQtyLabel(sku, ln.qty, lang),
     };
   });
   const totalQty = lines.reduce((n, x) => n + x.qty, 0);
@@ -105,7 +106,7 @@ export function PoChecklistSheet({ asnId }: { asnId: string }) {
                     {ln.name}
                   </td>
                   <td className="px-2 py-2.5 text-right align-top tabular-nums">
-                    {ln.qty.toFixed(2)}
+                    {ln.qtyLabel}
                   </td>
                 </tr>
               );
@@ -130,10 +131,98 @@ export function PoChecklistSheet({ asnId }: { asnId: string }) {
           <span className="text-neutral-600">
             {tr("รวม", "Total")} {lines.length} {tr("รายการ", "lines")}
           </span>
-          <span className="tabular-nums font-semibold">{totalQty.toFixed(2)}</span>
+          <span className="tabular-nums font-semibold">
+            {totalQty} {lang === "th" ? "แพ็ค" : "packs"}
+          </span>
         </div>
       </div>
     </PrintSheet>
+  );
+}
+
+/**
+ * Compact PO strip for putaway: PO no + print, current line only.
+ * Expand to see the full PO lines when needed.
+ */
+export function PoChecklistPanel({
+  asnId,
+  highlightSkuId,
+  pda = false,
+}: {
+  asnId: string;
+  highlightSkuId?: string;
+  pda?: boolean;
+}) {
+  const { tr, lang } = useT();
+  const data = useWms((s) => s.data);
+  const asn = data.asns.find((a) => a.id === asnId);
+  if (!asn) return null;
+  const po = data.pos.find((p) => p.id === asn.poId);
+  const lines = (po?.lines ?? asn.lines.map((ln) => ({ skuId: ln.skuId, qty: ln.expectedQty }))).map(
+    (ln) => {
+      const sku = data.skus.find((k) => k.id === ln.skuId);
+      return {
+        skuId: ln.skuId,
+        code: sku?.code ?? ln.skuId,
+        name: skuLabel(sku, lang),
+        qty: ln.qty,
+        qtyLabel: poQtyLabel(sku, ln.qty, lang),
+      };
+    },
+  );
+  const current = highlightSkuId ? lines.find((ln) => ln.skuId === highlightSkuId) : undefined;
+  const muted = pda ? "text-silver-metal" : "text-muted";
+  const more = Math.max(0, lines.length - (current ? 1 : 0));
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 text-sm font-semibold">
+          <span className={muted}>{tr("PO", "PO")}</span>{" "}
+          <span className="font-mono">{po?.poNo ?? "-"}</span>
+        </div>
+        <PoChecklistPrintButton asnId={asnId} onDark={pda} />
+      </div>
+      {current ? (
+        <div className={`rounded-lg border px-3 py-2 text-sm ${pda ? "border-gold/60 bg-gold/15" : "border-gold/50 bg-gold/20"}`}>
+          <div className={`font-semibold ${pda ? "text-gold" : "text-gold-deep"}`}>{current.name}</div>
+          <div className={`tabular-nums ${muted}`}>
+            {current.qtyLabel}
+            {more > 0 ? (
+              <>
+                <span className="mx-1.5">·</span>
+                {tr(`อีก ${more} รายการใน PO`, `${more} more on PO`)}
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <details className="text-sm">
+        <summary className={`cursor-pointer select-none font-semibold ${muted}`}>
+          {tr("ดูใบ PO ทั้งหมด", "Full PO")}
+        </summary>
+        <ul
+          className={`mt-2 divide-y rounded-lg border ${
+            pda ? "divide-silver-metal/30 border-white/40" : "divide-silver border-silver-metal"
+          }`}
+        >
+          {lines.map((ln) => {
+            const active = highlightSkuId === ln.skuId;
+            return (
+              <li
+                key={ln.skuId}
+                className={`flex items-start justify-between gap-2 px-3 py-2 ${
+                  active ? (pda ? "bg-gold/20" : "bg-gold/25") : ""
+                }`}
+              >
+                <div className="min-w-0 font-semibold leading-snug">{ln.name}</div>
+                <div className="shrink-0 tabular-nums">{ln.qtyLabel}</div>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </div>
   );
 }
 
@@ -172,7 +261,7 @@ export function PoChecklistPrintButton({
         onClick={print}
         title={po ? `${tr("พิมพ์ / บันทึก PDF", "Print / Save PDF")} · ${po.poNo}` : undefined}
       >
-        🖨 {tr("พิมพ์ใบ PO", "Print PO")}
+        🖨 {tr("ใบ PO", "PO")}
       </Button>
       {printing ? <PoChecklistSheet asnId={asnId} /> : null}
     </>

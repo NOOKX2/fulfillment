@@ -12,9 +12,13 @@ function Part({ label, value, labelClass }: { label: string; value: string; labe
   );
 }
 
+function floorNum(code: string): string {
+  const n = Number(code);
+  return Number.isFinite(n) ? String(n) : code;
+}
+
 /**
- * Bin location for floor screens: big path code first, then two short detail lines
- * (zone/aisle, then rack/shelf/bin) so pickers can match labels quickly.
+ * Bin location for floor screens: path code first, then แถวที่ / ชั้นที่ / ช่อง.
  */
 export function PathBreadcrumb({ bin, large = false }: { bin: Bin | undefined; large?: boolean }) {
   const { tr } = useT();
@@ -22,6 +26,7 @@ export function PathBreadcrumb({ bin, large = false }: { bin: Bin | undefined; l
 
   const labelClass = large ? "text-sm text-muted" : "text-xs text-muted";
   const rowClass = `flex flex-wrap items-baseline gap-x-2 gap-y-0.5 ${large ? "text-sm" : "text-xs"}`;
+  const rowNo = `${floorNum(bin.aisle)}-${floorNum(bin.rack)}`;
 
   return (
     <span className={`flex min-w-0 flex-col ${large ? "gap-1" : "gap-0.5"}`}>
@@ -31,14 +36,10 @@ export function PathBreadcrumb({ bin, large = false }: { bin: Bin | undefined; l
         <span aria-hidden className="text-silver-metal">
           ·
         </span>
-        <Part label={tr("ทางเดิน", "Aisle")} value={bin.aisle} labelClass={labelClass} />
+        <Part label={tr("แถวที่", "Row")} value={rowNo} labelClass={labelClass} />
       </span>
       <span className={rowClass}>
-        <Part label={tr("ชั้นวาง", "Rack")} value={bin.rack} labelClass={labelClass} />
-        <span aria-hidden className="text-silver-metal">
-          ·
-        </span>
-        <Part label={tr("ชั้น", "Shelf")} value={bin.shelf} labelClass={labelClass} />
+        <Part label={tr("ชั้นที่", "Level")} value={floorNum(bin.shelf)} labelClass={labelClass} />
         <span aria-hidden className="text-silver-metal">
           ·
         </span>
