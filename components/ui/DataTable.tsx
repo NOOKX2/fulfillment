@@ -15,6 +15,7 @@ export function DataTable<T>({
   empty,
   onRowClick,
   dense = false,
+  framed = true,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -22,6 +23,8 @@ export function DataTable<T>({
   empty?: ReactNode;
   onRowClick?: (row: T) => void;
   dense?: boolean;
+  /** Outer border + rounded frame around the table. */
+  framed?: boolean;
 }) {
   if (rows.length === 0 && empty) {
     return (
@@ -32,7 +35,7 @@ export function DataTable<T>({
   }
   const pad = dense ? "px-3 py-1.5" : "px-3 py-2.5";
   return (
-    <div className="overflow-x-auto rounded-lg border border-silver-metal">
+    <div className={`overflow-x-auto ${framed ? "rounded-lg border border-silver-metal" : ""}`}>
       <table className="w-full border-collapse text-left text-sm">
         <thead className="sticky top-0 bg-ink text-white">
           <tr>

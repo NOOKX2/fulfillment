@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Badge, StatusPill } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -26,6 +26,7 @@ const GROUPS: Record<Exclude<TabKey, "all">, OrderStatus[]> = {
 
 export function OrdersList() {
   const { tr, st } = useT();
+  const router = useRouter();
   const data = useWms((s) => s.data);
   const [tab, setTab] = useState<TabKey>("all");
 
@@ -45,11 +46,7 @@ export function OrdersList() {
     {
       key: "no",
       header: tr("ออเดอร์", "Order"),
-      cell: (o) => (
-        <Link href={`/console/orders/${o.id}`} className="font-mono text-xs font-semibold text-gold-deep underline underline-offset-2">
-          {o.channelOrderNo}
-        </Link>
-      ),
+      cell: (o) => <span className="font-mono text-xs font-semibold text-gold-deep">{o.channelOrderNo}</span>,
     },
     { key: "ch", header: tr("ช่องทาง", "Channel"), cell: (o) => st(o.channel) },
     { key: "buyer", header: tr("ผู้ซื้อ", "Buyer"), cell: (o) => o.buyerName },
@@ -66,7 +63,7 @@ export function OrdersList() {
       key: "do",
       header: "",
       cell: (o) => (
-        <div className="flex gap-1">
+        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
           {o.status === "awaiting_payment" ? (
             <Button size="sm" onClick={() => actions.markPaid(o.id)}>
               {tr("รับชำระ", "Mark paid")}
@@ -113,7 +110,14 @@ export function OrdersList() {
         }
       />
       <Tabs tabs={tabs.map((t) => ({ ...t, count: counts[t.key] }))} value={tab} onChange={setTab} />
-      <DataTable dense columns={cols} rows={rows} rowKey={(o) => o.id} empty={tr("ไม่มีออเดอร์ในหมวดนี้", "No orders here")} />
+      <DataTable
+        dense
+        columns={cols}
+        rows={rows}
+        rowKey={(o) => o.id}
+        empty={tr("ไม่มีออเดอร์ในหมวดนี้", "No orders here")}
+        onRowClick={(o) => router.push(`/console/orders/${o.id}`)}
+      />
     </div>
   );
 }

@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { assertInvariants, currentTaskOf } from "./pickHelpers";
-import { buildWaves, currentTask, pickScan, releaseWave, shortPick } from "@/lib/domain/waves";
-import { issueLabel, packClearAlarm, packScan, packSupervisorOverride, startPackSession } from "@/lib/domain/pack";
+import {
+  buildWaves,
+  confirmOrderPick,
+  currentTask,
+  ensureReleasedWaves,
+  pickScan,
+  releaseWave,
+  shortPick,
+} from "@/lib/domain/waves";
+import {
+  autoLabelPickedOrder,
+  issueLabel,
+  packClearAlarm,
+  packScan,
+  packSupervisorOverride,
+  startPackSession,
+} from "@/lib/domain/pack";
 import { createOrder } from "@/lib/domain/orders";
 import type { AppState } from "@/lib/domain/types";
 import { ctx, fresh, must, skuByCode } from "./helpers";
@@ -42,6 +57,18 @@ function setup() {
 }
 
 describe("waves and picking", () => {
+  it("auto-builds and releases waves so paid orders are immediately pickable", () => {
+    const { s, a, b } = setup();
+    must(ensureReleasedWaves(s, ctx()));
+    expect(s.waves).toHaveLength(1);
+    expect(s.waves[0].status).toBe("released");
+    expect(a.status).toBe("in_wave");
+    expect(b.status).toBe("in_wave");
+    expect(s.pickTasks.filter((t) => t.waveId === s.waves[0].id).length).toBeGreaterThan(0);
+    const noop = ensureReleasedWaves(s, ctx());
+    expect(noop.ok && noop.data).toEqual({ built: 0, released: 0 });
+  });
+
   it("batches identical single-item orders into one pick stop sorted along the route", () => {
     const { s, a, b } = setup();
     must(buildWaves(s, ctx()));
@@ -50,6 +77,59 @@ describe("waves and picking", () => {
     expect(s.waves[0].pickMode).toBe("batch_by_sku");
     must(releaseWave(s, ctx(), s.waves[0].id));
     const tasks = s.pickTasks.filter((t) => t.waveId === s.waves[0].id);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].qty).toBe(2);
+    expect(a.status).toBe("in_wave");
+    expect(b.status).toBe("in_wave");
+  });
+
+  it("confirmOrderPick marks one order picked, shrinks the batch stop, and hands off to pack when done", () => {
+    const { s, a, b } = setup();
+    must(ensureReleasedWaves(s, ctx()));
+    const waveId = s.waves[0].id;
+    const r1 = must(confirmOrderPick(s, ctx(), { waveId, orderId: a.id }));
+    expect(a.status).toBe("picked");
+    expect(b.status).toBe("picking");
+    expect(r1.toteId).toBeTruthy();
+    expect(r1.waveDone).toBe(false);
+    const mid = s.pickTasks.filter((t) => t.waveId === waveId && t.status === "pending");
+    expect(mid).toHaveLength(1);
+    expect(mid[0].qty).toBe(1);
+
+    const r2 = must(confirmOrderPick(s, ctx(), { waveId, orderId: b.id }));
+    expect(b.status).toBe("picked");
+    expect(r2.waveDone).toBe(true);
+    expect(s.waves[0].status).toBe("closed");
+    expect(s.pickTasks.filter((t) => t.waveId === waveId && t.status === "pending")).toHaveLength(0);
+  });
+
+  it("autoLabelPickedOrder issues a label so the parcel can go to shipping", () => {
+    const { s, a } = setup();
+    must(ensureReleasedWaves(s, ctx()));
+    const waveId = s.waves[0].id;
+    must(confirmOrderPick(s, ctx(), { waveId, orderId: a.id }));
+    const labeled = must(autoLabelPickedOrder(s, ctx(), { orderId: a.id }));
+    expect(a.status).toBe("packed");
+    expect(labeled.carrier).toBe(a.carrier);
+    expect(labeled.trackingNo).toBeTruthy();
+    const sh = s.shipments.find((x) => x.id === labeled.shipmentId);
+    expect(sh?.status).toBe("label_printed");
+  });
+
+  it("batches the same box SKU across orders into one pick stop", () => {
+    const s = fresh();
+    s.orders = [];
+    s.reservations = [];
+    s.allocations = [];
+    s.stock.forEach((r) => (r.qtyAllocated = 0));
+    const a = createOrder(s, ctx(), payload([{ skuCode: "BB-ORG-42-6P", qty: 1 }], "jt"));
+    const b = createOrder(s, ctx(), payload([{ skuCode: "BB-ORG-42-6P", qty: 1 }], "jt"));
+    must(buildWaves(s, ctx()));
+    const wave = s.waves.find((w) => w.strategy === "large_box");
+    expect(wave).toBeDefined();
+    expect(wave!.pickMode).toBe("batch_by_sku");
+    must(releaseWave(s, ctx(), wave!.id));
+    const tasks = s.pickTasks.filter((t) => t.waveId === wave!.id);
     expect(tasks).toHaveLength(1);
     expect(tasks[0].qty).toBe(2);
     expect(a.status).toBe("in_wave");

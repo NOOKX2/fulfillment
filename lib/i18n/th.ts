@@ -40,6 +40,7 @@ export const th = {
   "pda.receive": "รับสินค้า",
   "pda.putaway": "จัดเก็บ",
   "pda.pick": "หยิบสินค้า",
+  "pda.shipping": "ขนส่ง",
   "pda.returns": "รับคืน",
 
   "common.language": "ภาษา",

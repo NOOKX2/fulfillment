@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { useT } from "@/lib/i18n/useT";
+import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
 
 export function PdaHome() {
   const { tr } = useT();
   const data = useWms((s) => s.data);
+
+  useEffect(() => {
+    actions.ensureReleasedWaves();
+  }, []);
   const qcWaiting = data.asns.filter((a) => !a.qcApproved).length;
   const putawayOpen = data.putaway.filter(
     (p) => p.status === "suggested" || p.status === "in_progress",
@@ -40,6 +46,15 @@ export function PdaHome() {
       ),
     },
     {
+      href: "/pda/shipping",
+      icon: "▤",
+      title: tr("หยิบเข้าขนส่ง", "Stage to courier"),
+      sub: tr(
+        `${data.shipments.filter((x) => x.status === "label_printed").length} พัสดุรอวางเลน`,
+        `${data.shipments.filter((x) => x.status === "label_printed").length} parcel(s) to stage`,
+      ),
+    },
+    {
       href: "/pda/returns",
       icon: "↩",
       title: tr("รับคืน", "Returns"),
@@ -54,8 +69,8 @@ export function PdaHome() {
       <h1 className="mb-1 text-xl font-bold">{tr("เมนูหน้างาน", "Floor tasks")}</h1>
       <p className="mb-4 text-sm text-silver-metal">
         {tr(
-          "สินค้าเข้า → QC ตาม PO ก่อน → แล้วค่อยสแกนเข้าคลัง (นับ + จัดเก็บ)",
-          "Inbound: QC against PO first → then warehouse scan (count + putaway).",
+          "เข้าคลัง: QC → จัดเก็บ · ส่งออก: หยิบ (ออกใบปะหน้าอัตโนมัติ) → ขนส่ง → ส่งมอบ",
+          "Inbound: QC → putaway · Outbound: pick (auto-label) → ship → handover",
         )}
       </p>
       <ul className="grid grid-cols-2 gap-3">

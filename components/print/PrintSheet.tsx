@@ -7,12 +7,16 @@ import type { ReactNode } from "react";
 export function PrintSheet({
   page,
   children,
+  className = "",
 }: {
   page: "awb" | "a4";
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className={`print-area hidden print:block ${page === "awb" ? "print-awb" : "print-a4"}`}>
+    <div
+      className={`print-area hidden print:block ${page === "awb" ? "print-awb" : "print-a4"} ${className}`}
+    >
       {children}
     </div>
   );

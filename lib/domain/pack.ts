@@ -16,6 +16,7 @@ import { assertTransition, orderMachine, packMachine } from "./machines";
 import type {
   AppState,
   BoxSize,
+  CarrierCode,
   ID,
   MismatchReason,
   Order,
@@ -328,4 +329,79 @@ export function reprintLabel(s: AppState, shipmentId: ID): Result<void> {
   if (sh.status === "handed_over") return fail("SHIPMENT_STATE", sh.status);
   sh.reprintCount += 1;
   return ok();
+}
+
+function suggestBoxSize(s: AppState, order: Order): BoxSize {
+  const skus = order.lines.map((l) => skuById(s, l.skuId));
+  if (skus.every((k) => k?.packClass === "envelope")) {
+    return order.lines.reduce((n, l) => n + l.qty, 0) > 1 ? "ENV_M" : "ENV_S";
+  }
+  return skus.some((k) => k?.sizeClass === "XL" || k?.sizeClass === "L") ? "BOX_M" : "BOX_S";
+}
+
+/**
+ * Trust pick confirmation: verify the pack session and issue the airway bill
+ * so the parcel appears on the carrier shipping lane without a separate pack step.
+ */
+export function autoLabelPickedOrder(
+  s: AppState,
+  ctx: Ctx,
+  input: { orderId: ID; boxSize?: BoxSize },
+): Result<{ shipmentId: ID; trackingNo: string; carrier: CarrierCode }> {
+  const order = s.orders.find((o) => o.id === input.orderId);
+  if (!order) return fail("ORDER_NOT_FOUND");
+  if (order.status === "cancelled") return fail("ORDER_CANCELLED");
+
+  if (order.shipmentId) {
+    const existing = s.shipments.find((x) => x.id === order.shipmentId);
+    if (existing) {
+      return ok({
+        shipmentId: existing.id,
+        trackingNo: existing.trackingNo,
+        carrier: existing.carrier,
+      });
+    }
+  }
+
+  if (order.status === "picked") {
+    const started = startPackSession(s, ctx, { orderId: order.id });
+    if (!started.ok) return started;
+  } else if (order.status !== "packing") {
+    return fail("ORDER_NOT_PICKED", order.status);
+  }
+
+  const session =
+    activeSession(s, order.id) ??
+    s.packSessions.find((p) => p.orderId === order.id && p.status === "label_issued");
+  if (!session) return fail("SESSION_NOT_FOUND");
+
+  if (session.status === "label_issued") {
+    const sh = s.shipments.find((x) => x.orderId === order.id);
+    if (!sh) return fail("SHIPMENT_NOT_FOUND");
+    return ok({ shipmentId: sh.id, trackingNo: sh.trackingNo, carrier: sh.carrier });
+  }
+
+  session.scanned = session.expected.map((e) => ({ skuId: e.skuId, qty: e.qty }));
+  session.redLightOn = false;
+  if (session.status === "open") {
+    assertTransition("pack", packMachine, session.status, "verifying");
+    session.status = "verifying";
+  }
+  if (session.status === "verifying" || session.status === "blocked") {
+    assertTransition("pack", packMachine, session.status, "verified");
+    session.status = "verified";
+  }
+  if (session.status !== "verified") return fail("LABEL_BLOCKED", session.status);
+
+  const labeled = issueLabel(s, ctx, {
+    sessionId: session.id,
+    boxSize: input.boxSize ?? suggestBoxSize(s, order),
+  });
+  if (!labeled.ok) return labeled;
+  closePackSession(s, { sessionId: session.id });
+  return ok({
+    shipmentId: labeled.data.shipmentId,
+    trackingNo: labeled.data.trackingNo,
+    carrier: order.carrier,
+  });
 }

@@ -19,6 +19,7 @@ import {
   syncOrders,
 } from "../domain/orders";
 import {
+  autoLabelPickedOrder,
   closePackSession,
   issueLabel,
   packClearAlarm,
@@ -68,9 +69,10 @@ import {
   stageScan,
 } from "../domain/shipping";
 import {
-  buildWaves,
   cancelWave,
   closeWave,
+  confirmOrderPick,
+  ensureReleasedWaves,
   pickScan,
   releaseWave,
   removeOrderFromWave,
@@ -327,9 +329,20 @@ export const actions = {
 
   /* --- waves / pick --- */
   buildWaves() {
-    return run((s, c) => buildWaves(s, c), {
-      successText: { th: "สร้างรอบหยิบแล้ว", en: "Waves built" },
-    });
+    return run(
+      (s, c) => {
+        const r = ensureReleasedWaves(s, c);
+        if (!r.ok) return r;
+        if (r.data.built === 0 && r.data.released === 0) return fail("NO_ORDERS");
+        return r;
+      },
+      {
+        successText: { th: "สร้างและปล่อยรอบหยิบแล้ว", en: "Waves built and released" },
+      },
+    );
+  },
+  ensureReleasedWaves() {
+    return run((s, c) => ensureReleasedWaves(s, c));
   },
   releaseWave(waveId: string) {
     return run((s, c) => releaseWave(s, c, waveId), {
@@ -351,6 +364,34 @@ export const actions = {
     return run((s, c) => pickScan(s, c, input), {
       scan: { context: "pick", raw: input.raw, kind: kindOf(input.raw) },
     });
+  },
+  confirmOrderPick(input: Args<typeof confirmOrderPick>) {
+    return run((s, c) => confirmOrderPick(s, c, input), {
+      successText: { th: "ยืนยันหยิบแล้ว — นำไปโต๊ะแพ็ก", en: "Pick confirmed — take to pack" },
+    });
+  },
+  /** PDA: confirm pick, auto-issue label, ready for shipping lane. */
+  confirmOrderPickAndShip(input: Args<typeof confirmOrderPick>) {
+    return run(
+      (s, c) => {
+        const picked = confirmOrderPick(s, c, input);
+        if (!picked.ok) return picked;
+        const labeled = autoLabelPickedOrder(s, c, { orderId: input.orderId });
+        if (!labeled.ok) return labeled;
+        return ok({
+          ...picked.data,
+          carrier: labeled.data.carrier,
+          trackingNo: labeled.data.trackingNo,
+          shipmentId: labeled.data.shipmentId,
+        });
+      },
+      {
+        successText: {
+          th: "เลือกเรียบร้อยแล้ว",
+          en: "Selection complete",
+        },
+      },
+    );
   },
   shortPick(input: Args<typeof shortPick>) {
     return run((s, c) => shortPick(s, c, input), {

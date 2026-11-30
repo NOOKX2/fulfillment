@@ -9,11 +9,12 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ProfileMenu } from "./ProfileMenu";
 import { useT } from "@/lib/i18n/useT";
 
-/** QC first, then warehouse scan (count + putaway). Receive/dock-count is not a PDA first step. */
+/** QC → putaway → pick → ship → returns. Pack continues from the order after pick. */
 const TABS = [
   { href: "/pda/qc", icon: "✔", th: "QC", en: "QC" },
   { href: "/pda/putaway", icon: "⇥", th: "เข้าคลัง", en: "In-stock" },
   { href: "/pda/pick", icon: "≋", th: "หยิบ", en: "Pick" },
+  { href: "/pda/shipping", icon: "▤", th: "ขนส่ง", en: "Ship" },
   { href: "/pda/returns", icon: "↩", th: "คืน", en: "Returns" },
 ];
 
@@ -23,7 +24,7 @@ function BottomBar() {
   return (
     <nav
       aria-label="PDA"
-      className="sticky bottom-0 z-30 grid shrink-0 grid-cols-5 border-t border-silver-metal/40 bg-ink"
+      className="sticky bottom-0 z-30 grid shrink-0 grid-cols-6 border-t border-silver-metal/40 bg-ink"
     >
       <Link
         href="/pda"

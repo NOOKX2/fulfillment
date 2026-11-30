@@ -43,7 +43,7 @@ export function classifyOrder(s: AppState, o: Order): WaveStrategy {
 
 /**
  * Group allocated orders into draft waves by (strategy, carrier).
- * Single/multi-item envelopes are batch-picked by SKU; large boxes are discrete.
+ * Same SKU at the same bin is always batch-picked together (one stop for many orders).
  */
 export function buildWaves(s: AppState, ctx: Ctx): Result<{ waves: number; orders: number }> {
   const ready = s.orders.filter(
@@ -72,7 +72,8 @@ export function buildWaves(s: AppState, ctx: Ctx): Result<{ waves: number; order
       carrier,
       cutoffAt: cfg ? localTimeToISO(ctx.now, cfg.cutoffLocal) : undefined,
       orderIds: list.sort((a, b) => a.shipBy.localeCompare(b.shipBy)).map((o) => o.id),
-      pickMode: strategy === "large_box" ? "discrete_order" : "batch_by_sku",
+      // Always batch identical SKU/bin/lot so the picker walks once per product location.
+      pickMode: "batch_by_sku",
       status: "draft",
       createdAt: ctx.now,
     };
@@ -81,6 +82,26 @@ export function buildWaves(s: AppState, ctx: Ctx): Result<{ waves: number; order
     orders += list.length;
   }
   return ok({ waves: groups.size, orders });
+}
+
+/**
+ * Prepare pick work for the floor: build waves from ready orders, then release
+ * every draft wave so PDA / pick can start without a separate console step.
+ */
+export function ensureReleasedWaves(
+  s: AppState,
+  ctx: Ctx,
+): Result<{ built: number; released: number }> {
+  let built = 0;
+  const builtRes = buildWaves(s, ctx);
+  if (builtRes.ok) built = builtRes.data.waves;
+
+  let released = 0;
+  for (const wave of s.waves.filter((w) => w.status === "draft")) {
+    const r = releaseWave(s, ctx, wave.id);
+    if (r.ok) released++;
+  }
+  return ok({ built, released });
 }
 
 export function removeOrderFromWave(s: AppState, waveId: ID, orderId: ID): Result<void> {
@@ -142,10 +163,14 @@ export function releaseWave(s: AppState, ctx: Ctx, waveId: ID): Result<{ tasks: 
     for (const o of orders) toteFor.set(o.id, mkTote([o.id]));
   }
 
+  /** Batch key: same SKU + bin + lot → one pick stop (covers many orders). */
+  const batchKey = (skuId: ID, binId: ID, lotNo: string) => `${skuId}|${binId}|${lotNo}`;
+
   const tasks = new Map<string, PickTask>();
   for (const o of orders) {
     for (const a of s.allocations.filter((x) => x.orderId === o.id && x.status === "allocated")) {
-      const key = wave.pickMode === "batch_by_sku" ? a.stockRowId : a.id;
+      const key =
+        wave.pickMode === "batch_by_sku" ? batchKey(a.skuId, a.binId, a.lotNo) : a.id;
       const existing = tasks.get(key);
       if (existing) {
         existing.qty += a.qty;
@@ -200,6 +225,118 @@ export const currentTask = (s: AppState, waveId: ID): PickTask | undefined =>
   s.pickTasks
     .filter((t) => t.waveId === waveId && t.status === "pending")
     .sort((a, b) => a.seq - b.seq)[0];
+
+/**
+ * PDA check-modal confirm: mark one order as fully picked without per-unit scan.
+ * Cuts stock for that order's allocations, shrinks shared batch tasks, and
+ * returns the tote so the UI can send the picker to the pack bench.
+ */
+export function confirmOrderPick(
+  s: AppState,
+  ctx: Ctx,
+  input: { waveId: ID; orderId: ID },
+): Result<{ toteId: ID; orderId: ID; channelOrderNo: string; waveDone: boolean }> {
+  const wave = s.waves.find((w) => w.id === input.waveId);
+  if (!wave) return fail("WAVE_NOT_FOUND");
+  if (wave.status !== "released" && wave.status !== "picking") return fail("WAVE_STATE", wave.status);
+  if (!wave.orderIds.includes(input.orderId)) return fail("INVALID_INPUT", "order not in wave");
+
+  const order = s.orders.find((o) => o.id === input.orderId);
+  if (!order) return fail("ORDER_NOT_FOUND");
+
+  const toteOf = () =>
+    s.totes.find((t) => t.waveId === wave.id && t.orderIds.includes(order.id))?.id;
+
+  if (order.status === "picked" || order.status === "packing" || order.status === "packed") {
+    const toteId = toteOf();
+    if (!toteId) return fail("INVALID_INPUT", "tote");
+    return ok({
+      toteId,
+      orderId: order.id,
+      channelOrderNo: order.channelOrderNo,
+      waveDone: wave.status === "picked" || wave.status === "closed",
+    });
+  }
+  if (order.status !== "in_wave" && order.status !== "picking") {
+    return fail("BAD_ORDER_STATE", order.status);
+  }
+
+  startWave(s, wave);
+
+  const pendingAllocs = s.allocations.filter(
+    (a) => a.orderId === order.id && a.status !== "cancelled" && a.picked < a.qty,
+  );
+  const allocIds = new Set(pendingAllocs.map((a) => a.id));
+  let toteId = toteOf();
+
+  for (const task of s.pickTasks.filter((t) => t.waveId === wave.id && t.status === "pending")) {
+    const hit = task.allocationIds.filter((id) => allocIds.has(id));
+    if (hit.length === 0) continue;
+    toteId = task.toteId;
+
+    let removed = 0;
+    for (const allocId of hit) {
+      const alloc = s.allocations.find((a) => a.id === allocId);
+      if (!alloc || alloc.status === "cancelled") continue;
+      const n = alloc.qty - alloc.picked;
+      if (n <= 0) continue;
+      const row = s.stock.find((r) => r.id === alloc.stockRowId);
+      if (row) {
+        row.qtyAllocated = Math.max(0, row.qtyAllocated - n);
+        takeFromRow(s, row, n);
+      }
+      alloc.picked = alloc.qty;
+      alloc.status = "picked";
+      pushLedger(s, ctx, {
+        type: "pick",
+        skuId: alloc.skuId,
+        lotNo: alloc.lotNo,
+        fromBinId: alloc.binId,
+        qty: n,
+        refType: "order",
+        refId: alloc.orderId,
+      });
+      removed += n;
+    }
+
+    task.allocationIds = task.allocationIds.filter((id) => !allocIds.has(id));
+    task.qty = Math.max(0, task.qty - removed);
+    if (task.pickedQty > task.qty) task.pickedQty = task.qty;
+    if (task.allocationIds.length === 0 || task.qty <= 0) {
+      assertTransition("pickTask", pickTaskMachine, task.status, "picked");
+      task.status = "picked";
+      task.pickedQty = task.qty;
+    }
+  }
+
+  refreshOrderPicked(s, order.id);
+  if (order.status !== "picked") {
+    // Force completion when every live allocation is picked (refresh is a no-op if empty).
+    const live = s.allocations.filter((a) => a.orderId === order.id && a.status !== "cancelled");
+    if (live.length > 0 && live.every((a) => a.picked >= a.qty)) {
+      if (order.status === "in_wave") {
+        assertTransition("order", orderMachine, order.status, "picking");
+        order.status = "picking";
+      }
+      assertTransition("order", orderMachine, order.status, "picked");
+      order.status = "picked";
+    }
+  }
+
+  refreshWave(s, wave.id);
+  const waveDone = (s.waves.find((w) => w.id === wave.id)?.status as string) === "picked";
+  if (waveDone) closeWave(s, wave.id);
+
+  if (!toteId) toteId = toteOf();
+  if (!toteId) return fail("INVALID_INPUT", "tote");
+
+  return ok({
+    toteId,
+    orderId: order.id,
+    channelOrderNo: order.channelOrderNo,
+    waveDone,
+  });
+}
 
 /** PDA pick: scan the bin label first, then the item (once per unit). */
 export function pickScan(

@@ -13,6 +13,7 @@ import type { PickTask, Wave } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
 import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
+import { waveOrderPickLists } from "@/lib/domain/pickLists";
 import { PickFlow } from "./PickFlow";
 
 export function WavesBoard() {
@@ -53,7 +54,7 @@ export function WavesBoard() {
             <div className="text-sm text-muted">
               {st(w.strategy)} · {w.carrier ? st(w.carrier) : ""} · {w.orderIds.length} {tr("ออเดอร์", "orders")}
               {w.cutoffAt ? ` · cut-off ${localHM(w.cutoffAt)}` : ""} ·{" "}
-              {w.pickMode === "batch_by_sku" ? tr("หยิบรวมตาม SKU", "Batch by SKU") : tr("หยิบทีละออเดอร์", "Discrete order")}
+              {tr("หยิบรวมสินค้าเดียวกัน", "Batch same SKU")}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -72,26 +73,48 @@ export function WavesBoard() {
           </div>
         </div>
 
-        {w.status === "draft" ? (
-          <ul className="flex flex-wrap gap-2 text-sm">
-            {w.orderIds.map((id) => {
-              const o = data.orders.find((x) => x.id === id);
-              return (
-                <li key={id} className="flex items-center gap-1 rounded-full border border-silver-metal px-3 py-1">
-                  <span className="font-mono text-xs">{o?.channelOrderNo}</span>
-                  <button
-                    type="button"
-                    aria-label={tr("เอาออกจากรอบ", "Remove from wave")}
-                    className="px-1 text-muted hover:text-ink"
-                    onClick={() => actions.removeFromWave(w.id, id)}
-                  >
-                    ✕
-                  </button>
-                </li>
-              );
-            })}
+        <div className="space-y-2">
+          <div className="text-sm font-semibold">{tr("รายการที่ต้องหยิบต่อออเดอร์", "Pick list by order")}</div>
+          <ul className="space-y-2">
+            {waveOrderPickLists(data, w.orderIds, lang).map(({ order, lines, totalQty }) => (
+              <li
+                key={order.id}
+                className="rounded-lg border border-silver-metal px-3 py-2 text-sm"
+              >
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-gold-deep">
+                      {order.channelOrderNo}
+                    </span>
+                    {w.status === "draft" ? (
+                      <button
+                        type="button"
+                        aria-label={tr("เอาออกจากรอบ", "Remove from wave")}
+                        className="px-1 text-muted hover:text-ink"
+                        onClick={() => actions.removeFromWave(w.id, order.id)}
+                      >
+                        ✕
+                      </button>
+                    ) : null}
+                  </div>
+                  <span className="text-xs tabular-nums text-muted">
+                    {lines.length} {tr("รายการ", "lines")} · {totalQty} {tr("ชิ้น", "pcs")}
+                  </span>
+                </div>
+                <ul className="space-y-0.5">
+                  {lines.map((ln) => (
+                    <li key={ln.skuId} className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">{ln.label}</span>
+                      <span className="shrink-0 tabular-nums font-semibold">×{ln.qty}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
-        ) : (
+        </div>
+
+        {w.status !== "draft" ? (
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge tone="neutral">
@@ -101,9 +124,10 @@ export function WavesBoard() {
                 {tr("ถ้าหยิบตามลำดับออเดอร์", "if picked in order sequence")} {naive}
               </Badge>
             </div>
+            <div className="text-sm font-semibold">{tr("จุดหยิบรวมตามสินค้า", "Pick stops (batched by SKU)")}</div>
             <DataTable dense columns={taskCols} rows={tasks} rowKey={(t) => t.id} />
           </>
-        )}
+        ) : null}
       </Card>
     );
   };
@@ -113,12 +137,16 @@ export function WavesBoard() {
       <PageHeader
         title={tr("รอบหยิบ (Wave)", "Wave picking")}
         subtitle={tr(
-          "จัดกลุ่มออเดอร์ตามประเภทบรรจุและขนส่ง: ซองชิ้นเดียวหยิบรวมตาม SKU, ซองหลายชิ้นหยิบรวม, กล่องใหญ่หยิบทีละออเดอร์ จุดหยิบเรียงตามเส้นทางเดินแบบงู ไม่ย้อนทาง",
-          "Orders are grouped by pack type and carrier: single-item envelopes batch by SKU, multi-item envelopes batch, large boxes are picked per order. Stops follow a serpentine walking route with no back-tracking.",
+          "จัดกลุ่มออเดอร์ตามประเภทบรรจุและขนส่ง สินค้าเดียวกันที่ช่องเดียวกันหยิบรวมจุดเดียว แล้วแสดงรายการที่ต้องหยิบแยกต่อออเดอร์ จุดหยิบเรียงตามเส้นทางเดินแบบงู ไม่ย้อนทาง",
+          "Orders are grouped by pack type and carrier. Identical SKUs at the same bin are batched into one stop; each order still shows its own pick list. Stops follow a serpentine walking route with no back-tracking.",
         )}
         actions={
           <Button onClick={() => actions.buildWaves()} disabled={readyCount === 0}>
-            ≋ {tr(`สร้างรอบหยิบ (${readyCount} ออเดอร์พร้อม)`, `Build waves (${readyCount} orders ready)`)}
+            ≋{" "}
+            {tr(
+              `สร้างและปล่อยรอบหยิบ (${readyCount} ออเดอร์พร้อม)`,
+              `Build & release waves (${readyCount} orders ready)`,
+            )}
           </Button>
         }
       />

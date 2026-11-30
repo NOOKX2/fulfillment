@@ -42,6 +42,7 @@ export const en = {
   "pda.receive": "Receive",
   "pda.putaway": "Putaway",
   "pda.pick": "Pick",
+  "pda.shipping": "Shipping",
   "pda.returns": "Returns",
 
   "common.language": "Language",
