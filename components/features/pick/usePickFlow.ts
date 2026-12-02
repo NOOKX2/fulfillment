@@ -31,12 +31,15 @@ export function usePickFlow(waveId: string, pda: boolean) {
   );
   const orderLists = useMemo(() => {
     if (!wave) return [];
-    // Keep confirmed orders on the page (checked) — pending first, then done.
+    // Keep confirmed orders on the page (checked) — pending first (route order), then done.
     const pending = (status: string) => status === "in_wave" || status === "picking";
+    const firstStop = (lines: { pickSeq: number }[]) =>
+      lines.reduce((m, l) => Math.min(m, l.pickSeq), Number.MAX_SAFE_INTEGER);
     return waveOrderPickLists(data, wave.orderIds, lang).sort((a, b) => {
       const ap = pending(a.order.status) ? 0 : 1;
       const bp = pending(b.order.status) ? 0 : 1;
-      return ap - bp;
+      if (ap !== bp) return ap - bp;
+      return firstStop(a.lines) - firstStop(b.lines);
     });
   }, [data, wave, lang]);
   const pickedOrderCount = wave

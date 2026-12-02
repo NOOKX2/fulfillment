@@ -79,11 +79,44 @@ export function OrderPickLists({
                     </Badge>
                   ) : null}
                 </div>
-                <ul className="mt-1.5 space-y-0.5 text-sm">
+                <ul className="mt-2 space-y-2 text-sm">
                   {lines.map((ln) => (
-                    <li key={ln.skuId} className="flex items-start justify-between gap-2">
-                      <span className={`min-w-0 ${checked ? muted : ""}`}>{ln.label}</span>
-                      <span className="shrink-0 tabular-nums font-semibold">×{ln.qty}</span>
+                    <li
+                      key={`${ln.skuId}|${ln.binId ?? ""}`}
+                      className={`flex items-start justify-between gap-2 ${
+                        checked ? muted : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                          <span className={`text-[11px] ${muted}`}>
+                            {tr("ช่อง", "Bin")}
+                          </span>
+                          {ln.binPath ? (
+                            <span
+                              className={`font-mono text-base font-bold tracking-wide ${
+                                checked
+                                  ? muted
+                                  : dark
+                                    ? "text-gold"
+                                    : "text-gold-deep"
+                              }`}
+                            >
+                              {ln.binPath}
+                            </span>
+                          ) : (
+                            <span className={`text-xs ${muted}`}>
+                              {tr("ยังไม่ระบุตำแหน่ง", "Location pending")}
+                            </span>
+                          )}
+                        </div>
+                        <div className={`mt-0.5 leading-snug ${checked ? muted : ""}`}>
+                          {ln.label}
+                        </div>
+                      </div>
+                      <span className="shrink-0 pt-0.5 tabular-nums text-base font-bold">
+                        ×{ln.qty}
+                      </span>
                     </li>
                   ))}
                 </ul>

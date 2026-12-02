@@ -101,10 +101,18 @@ export function WavesBoard() {
                     {lines.length} {tr("รายการ", "lines")} · {totalQty} {tr("ชิ้น", "pcs")}
                   </span>
                 </div>
-                <ul className="space-y-0.5">
+                <ul className="space-y-1.5">
                   {lines.map((ln) => (
-                    <li key={ln.skuId} className="flex items-start justify-between gap-2">
-                      <span className="min-w-0">{ln.label}</span>
+                    <li
+                      key={`${ln.skuId}|${ln.binId ?? ""}`}
+                      className="flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-xs font-bold tracking-wide text-gold-deep">
+                          {ln.binPath ?? tr("ยังไม่ระบุตำแหน่ง", "Location pending")}
+                        </div>
+                        <div className="min-w-0 text-sm">{ln.label}</div>
+                      </div>
                       <span className="shrink-0 tabular-nums font-semibold">×{ln.qty}</span>
                     </li>
                   ))}
