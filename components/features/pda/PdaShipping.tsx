@@ -20,6 +20,22 @@ function byLabelPrintedAsc(a: Shipment, b: Shipment) {
   return a.labelPrintedAt.localeCompare(b.labelPrintedAt);
 }
 
+/** PDA-friendly cutoff countdown with explicit hour/minute units. */
+function formatCutoffLeft(minutesLeft: number, tr: (th: string, en: string) => string): string {
+  const h = Math.floor(minutesLeft / 60);
+  const m = minutesLeft % 60;
+  if (h <= 0) {
+    return tr(`เหลืออีก ${m} นาที`, `${m} min left`);
+  }
+  if (m === 0) {
+    return tr(`เหลืออีก ${h} ชั่วโมง`, h === 1 ? "1 hour left" : `${h} hours left`);
+  }
+  return tr(
+    `เหลืออีก ${h} ชั่วโมง ${m} นาที`,
+    h === 1 ? `1 hour ${m} min left` : `${h} hours ${m} min left`,
+  );
+}
+
 const CARRIERS: CarrierCode[] = ["flash", "jt", "spx", "thaipost"];
 
 function isCarrier(raw: string): raw is CarrierCode {
@@ -47,22 +63,21 @@ export function PdaShippingList() {
   return (
     <div>
       <h1 className="mb-1 text-xl font-bold">{tr("หยิบเข้าขนส่ง", "Stage to courier")}</h1>
-      <p className="mb-4 text-sm text-silver-metal">
+      <p className="mb-4 text-sm text-muted">
         {tr(
           "เลือกรอบขนส่ง แล้วกดวางพัสดุลงเลนของแต่ละเจ้า",
           "Pick a carrier round, then tap to place parcels into that lane.",
         )}
       </p>
-      <p className="mb-3 text-sm text-silver-metal">
-        {tr("รอจัดเรียงทั้งหมด", "Waiting to sort")}: <b className="text-white">{waitingAll.length}</b>
+      <p className="mb-3 text-sm text-muted">
+        {tr("รอจัดเรียงทั้งหมด", "Waiting to sort")}: <b className="text-ink">{waitingAll.length}</b>
       </p>
       <p className="mb-4 text-sm">
-        <Link href="/pda/shipping/manifests" className="font-semibold text-gold underline underline-offset-2">
+        <Link href="/staff/shipping/manifests" className="font-semibold text-gold-deep underline underline-offset-2">
           {tr("ใบส่งมอบ", "Manifests")} →
         </Link>
       </p>
-      <ul className="space-y-3">
-
+      <ul className="divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
         {data.settings.carriers.map((cfg) => {
           const waiting = waitingAll.filter((x) => x.carrier === cfg.code).length;
           const staged = data.shipments.filter(
@@ -72,41 +87,34 @@ export function PdaShippingList() {
           return (
             <li key={cfg.code}>
               <Link
-                href={`/pda/shipping/${cfg.code}`}
-                className="block rounded-lg border border-silver-metal/50 p-4 hover:border-gold"
+                href={`/staff/shipping/${cfg.code}`}
+                className="block min-h-14 border-l-8 border-gold py-3.5 pl-3.5 pr-1 hover:bg-white/5"
               >
-                <div className="mb-1 flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <CarrierLogo code={cfg.code} size={44} />
                     <div className="min-w-0">
                       <div className="text-lg font-bold leading-snug">{l(cfg.name)}</div>
-                      <div className="mt-0.5 font-mono text-xs text-silver-metal">{laneId(cfg)}</div>
+                      <div className="mt-0.5 font-mono text-xs text-muted">{laneId(cfg)}</div>
                     </div>
                   </div>
                   {left !== null ? (
-                    left >= 0 ? (
-                      <Badge tone="neutral">
-                        {tr(
-                          `เหลือ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`,
-                          `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`,
-                        )}
-                      </Badge>
-                    ) : (
-                      <Badge tone="outline" icon="!">
-                        {tr("เลย cut-off", "Past cut-off")}
-                      </Badge>
-                    )
+                    <span
+                      className={`shrink-0 pt-1 text-sm font-semibold ${left >= 0 ? "text-gold-deep" : "text-muted"}`}
+                    >
+                      {left >= 0 ? formatCutoffLeft(left, tr) : tr("เลย cut-off", "Past cut-off")}
+                    </span>
                   ) : null}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-3 text-sm text-silver-metal">
+                <div className="mt-2 flex flex-wrap gap-3 text-sm text-muted">
                   <span>
-                    {tr("รอวาง", "To stage")} <b className="text-gold">{waiting}</b>
+                    {tr("รอวาง", "To stage")} <b className="text-gold-deep">{waiting}</b>
                   </span>
                   <span>
-                    {tr("ในเลน", "In lane")} <b className="text-gold">{staged}</b>
+                    {tr("ในเลน", "In lane")} <b className="text-gold-deep">{staged}</b>
                   </span>
                   <span>
-                    cut-off <b className="text-white">{cfg.cutoffLocal}</b>
+                    cut-off <b className="text-ink">{cfg.cutoffLocal}</b>
                   </span>
                 </div>
               </Link>
@@ -137,8 +145,8 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
   if (!isCarrier(carrier)) {
     return (
       <div>
-        <p className="text-silver-metal">{tr("ไม่พบรอบขนส่ง", "Carrier round not found")}</p>
-        <Link href="/pda/shipping" className="mt-2 inline-block text-sm text-gold underline underline-offset-2">
+        <p className="text-muted">{tr("ไม่พบรอบขนส่ง", "Carrier round not found")}</p>
+        <Link href="/staff/shipping" className="mt-2 inline-block text-sm text-gold-deep underline underline-offset-2">
           ← {tr("รอบขนส่ง", "Shipping rounds")}
         </Link>
       </div>
@@ -147,7 +155,7 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
 
   const cfg = data.settings.carriers.find((c) => c.code === carrier);
   if (!cfg) {
-    return <p className="text-silver-metal">{tr("ไม่พบรอบขนส่ง", "Carrier round not found")}</p>;
+    return <p className="text-muted">{tr("ไม่พบรอบขนส่ง", "Carrier round not found")}</p>;
   }
 
   const waiting = data.shipments
@@ -187,13 +195,13 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
     if (res.ok) {
       setLastOk(null);
       setHighlightTracking(null);
-      router.push(`/pda/shipping/manifests/${res.data.manifestId}`);
+      router.push(`/staff/shipping/manifests/${res.data.manifestId}`);
     }
   };
 
   return (
     <div className="space-y-4">
-      <Link href="/pda/shipping" className="inline-block text-sm text-gold underline underline-offset-2">
+      <Link href="/staff/shipping" className="inline-block text-sm text-gold-deep underline underline-offset-2">
         ← {tr("รอบขนส่ง", "Shipping rounds")}
       </Link>
 
@@ -201,17 +209,15 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
         <CarrierLogo code={cfg.code} size={48} />
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-snug">{l(cfg.name)}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-silver-metal">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span className="font-mono">{laneId(cfg)}</span>
             <span>·</span>
             <span>
-              cut-off <b className="text-white">{cfg.cutoffLocal}</b>
+              cut-off <b className="text-ink">{cfg.cutoffLocal}</b>
             </span>
             {left !== null ? (
               left >= 0 ? (
-                <Badge tone="neutral">
-                  {tr(`เหลือ ${Math.floor(left / 60)} ชม. ${left % 60} นาที`, `${Math.floor(left / 60)}h ${left % 60}m left`)}
-                </Badge>
+                <Badge tone="neutral">{formatCutoffLeft(left, tr)}</Badge>
               ) : (
                 <Badge tone="outline" icon="!">
                   {tr("เลย cut-off", "Past cut-off")}
@@ -219,7 +225,7 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
               )
             ) : null}
           </div>
-          <p className="mt-2 text-sm text-silver-metal">
+          <p className="mt-2 text-sm text-muted">
             {tr(
               "นำพัสดุไปวางที่เลนนี้ แล้วกดอัปเดตสถานะบนหน้าจอ",
               "Take parcels to this lane, then update status on screen.",
@@ -230,11 +236,11 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
 
       <div className="space-y-1.5 rounded-lg border border-silver-metal/40 px-3 py-3">
         <div className="flex items-baseline justify-between gap-2 text-sm">
-          <span className="tabular-nums font-semibold text-white">
+          <span className="tabular-nums font-semibold text-ink">
             {openLane.length} / {roundTotal} {tr("วางแล้ว", "staged")}
           </span>
-          <span className="text-silver-metal">
-            {tr("รอวาง", "To stage")} <b className="text-white">{waiting.length}</b>
+          <span className="text-muted">
+            {tr("รอวาง", "To stage")} <b className="text-ink">{waiting.length}</b>
           </span>
         </div>
         <ProgressBar value={openLane.length} max={Math.max(roundTotal, 1)} />
@@ -245,7 +251,7 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
           <p className="text-sm font-semibold">
             {tr("เลย cut-off – ระบุหมายเหตุส่งล่าช้า", "Past cut-off – add a late note")}
           </p>
-          <p className="font-mono text-xs text-silver-metal">{late.trackingNo}</p>
+          <p className="font-mono text-xs text-muted">{late.trackingNo}</p>
           <Field label={tr("หมายเหตุ", "Note")}>
             <Input
               value={late.note}
@@ -261,7 +267,7 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
             >
               {tr("ยืนยันวางในเลน", "Confirm staging")}
             </Button>
-            <Button size="sm" variant="secondary" onDark onClick={() => setLate(null)}>
+            <Button size="sm" variant="secondary" onClick={() => setLate(null)}>
               {tr("ยกเลิก", "Cancel")}
             </Button>
           </div>
@@ -271,134 +277,136 @@ export function PdaShippingLane({ carrier }: { carrier: string }) {
       {lastOk ? (
         <p
           role="status"
-          className="rounded-lg border border-gold/60 bg-gold/15 px-3 py-2 text-base font-bold text-gold"
+          className="rounded-lg border border-gold/60 bg-gold/15 px-3 py-2 text-base font-bold text-gold-deep"
         >
           ✓ {tr("วางในเลนแล้ว", "Staged")} <span className="font-mono">{lastOk}</span>
         </p>
       ) : null}
 
-      <section>
-        <h2 className="mb-2 text-base font-semibold">
-          {tr("รอวางในเลนนี้", "Waiting for this lane")}
-          {waiting.length > 0 ? (
-            <span className="ml-2 font-mono text-sm font-normal text-silver-metal">({waiting.length})</span>
-          ) : null}
-        </h2>
-        {waiting.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-silver-metal/50 px-3 py-3">
-            <p className="text-sm text-silver-metal">
-              {openLane.length > 0
-                ? tr("วางครบคิวนี้แล้ว — สร้างใบส่งมอบได้", "Queue cleared — create the manifest.")
-                : tr(
-                    "ไม่มีพัสดุรอ – แพ็กและออกใบปะหน้าก่อน แล้วพัสดุจะโผล่ที่นี่",
-                    "None waiting – pack and print labels first; parcels appear here.",
-                  )}
-            </p>
-            {openLane.length === 0 ? (
-              <Link
-                href="/pda/pick"
-                className="mt-2 inline-block text-sm font-semibold text-gold underline underline-offset-2"
-              >
-                → {tr("ไปหยิบออเดอร์", "Go pick orders")}
-              </Link>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <h2 className="mb-2 text-base font-semibold">
+            {tr("รอวางในเลนนี้", "Waiting for this lane")}
+            {waiting.length > 0 ? (
+              <span className="ml-2 font-mono text-sm font-normal text-muted">({waiting.length})</span>
             ) : null}
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {waiting.map((x) => {
-              const order = data.orders.find((o) => o.id === x.orderId);
-              return (
-                <li
-                  key={x.id}
-                  className="rounded-lg border border-silver-metal/40 px-3 py-3"
+          </h2>
+          {waiting.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-silver-metal/50 px-3 py-3">
+              <p className="text-sm text-muted">
+                {openLane.length > 0
+                  ? tr("วางครบคิวนี้แล้ว — สร้างใบส่งมอบได้", "Queue cleared — create the manifest.")
+                  : tr(
+                      "ไม่มีพัสดุรอ – แพ็กและออกใบปะหน้าก่อน แล้วพัสดุจะโผล่ที่นี่",
+                      "None waiting – pack and print labels first; parcels appear here.",
+                    )}
+              </p>
+              {openLane.length === 0 ? (
+                <Link
+                  href="/staff/pick"
+                  className="mt-2 inline-block text-sm font-semibold text-gold-deep underline underline-offset-2"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-mono text-sm font-semibold text-gold">{x.trackingNo}</div>
-                      <div className="mt-0.5 text-xs text-silver-metal">
-                        {order?.channelOrderNo ?? "-"}
-                        {order ? ` · ${st(order.channel)}` : ""}
+                  → {tr("ไปหยิบออเดอร์", "Go pick orders")}
+                </Link>
+              ) : null}
+            </div>
+          ) : (
+            <ul className="divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
+              {waiting.map((x) => {
+                const order = data.orders.find((o) => o.id === x.orderId);
+                return (
+                  <li
+                    key={x.id}
+                    className="border-l-8 border-gold py-3 pl-3.5 pr-1"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-mono text-sm font-semibold text-gold-deep">{x.trackingNo}</div>
+                        <div className="mt-0.5 text-xs text-muted">
+                          {order?.channelOrderNo ?? "-"}
+                          {order ? ` · ${st(order.channel)}` : ""}
+                        </div>
+                        <div className="mt-1 text-sm text-ink">
+                          {orderItemSummary(order, data.skus, lang)}
+                        </div>
+                        <div className="mt-1 text-xs text-muted">
+                          {tr("ขนส่ง", "Carrier")}: <b className="text-ink">{l(cfg.name)}</b>
+                          {x.boxSize ? ` · ${x.boxSize}` : ""}
+                        </div>
                       </div>
-                      <div className="mt-1 text-sm text-white">
-                        {orderItemSummary(order, data.skus, lang)}
-                      </div>
-                      <div className="mt-1 text-xs text-silver-metal">
-                        {tr("ขนส่ง", "Carrier")}: <b className="text-white">{l(cfg.name)}</b>
-                        {x.boxSize ? ` · ${x.boxSize}` : ""}
-                      </div>
+                      <Button size="sm" onClick={() => stageParcel(x.trackingNo)}>
+                        {tr("วางในเลน", "Stage")}
+                      </Button>
                     </div>
-                    <Button size="sm" onClick={() => stageParcel(x.trackingNo)}>
-                      {tr("วางในเลน", "Stage")}
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-      <section>
-        <h2 className="mb-2 text-base font-semibold">
-          {tr("พัสดุในเลน", "Parcels in lane")}
-          {openLane.length > 0 ? (
-            <span className="ml-2 font-mono text-sm font-normal text-silver-metal">({openLane.length})</span>
-          ) : null}
-        </h2>
-        {openLane.length === 0 ? (
-          <p className="mb-3 text-sm text-silver-metal">{tr("เลนยังว่าง", "Lane is empty")}</p>
-        ) : (
-          <ul className="mb-3 space-y-2">
-            {openLane.map((x) => {
-              const order = data.orders.find((o) => o.id === x.orderId);
-              const active = x.trackingNo === highlightTracking;
-              return (
-                <li
-                  key={x.id}
-                  className={`rounded-lg border px-3 py-2 transition-colors ${
-                    active ? "border-gold bg-gold/15" : "border-silver-metal/30"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className={`font-mono text-sm ${active ? "font-semibold text-gold" : ""}`}>
-                        {x.trackingNo}
+        <section>
+          <h2 className="mb-2 text-base font-semibold">
+            {tr("พัสดุในเลน", "Parcels in lane")}
+            {openLane.length > 0 ? (
+              <span className="ml-2 font-mono text-sm font-normal text-muted">({openLane.length})</span>
+            ) : null}
+          </h2>
+          {openLane.length === 0 ? (
+            <p className="mb-3 text-sm text-muted">{tr("เลนยังว่าง", "Lane is empty")}</p>
+          ) : (
+            <ul className="mb-3 divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
+              {openLane.map((x) => {
+                const order = data.orders.find((o) => o.id === x.orderId);
+                const active = x.trackingNo === highlightTracking;
+                return (
+                  <li
+                    key={x.id}
+                    className={`border-l-8 py-2.5 pl-3.5 pr-1 transition-colors ${
+                      active ? "border-gold bg-gold/10" : "border-gold/40"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className={`font-mono text-sm ${active ? "font-semibold text-gold-deep" : ""}`}>
+                          {x.trackingNo}
+                        </div>
+                        <div className="text-xs text-muted">{order?.channelOrderNo ?? "-"}</div>
+                        <div className="mt-0.5 text-xs text-muted">
+                          {orderItemSummary(order, data.skus, lang)}
+                        </div>
                       </div>
-                      <div className="text-xs text-silver-metal">{order?.channelOrderNo ?? "-"}</div>
-                      <div className="mt-0.5 text-xs text-silver-metal">
-                        {orderItemSummary(order, data.skus, lang)}
-                      </div>
+                      <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                        {active ? (
+                          <Badge tone="neutral">{tr("เพิ่งวาง", "Just staged")}</Badge>
+                        ) : null}
+                        {x.late ? (
+                          <Badge tone="outline" icon="!">
+                            {tr("ล่าช้า", "Late")}
+                          </Badge>
+                        ) : null}
+                        <StatusPill status="staged" />
+                      </span>
                     </div>
-                    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                      {active ? (
-                        <Badge tone="neutral">{tr("เพิ่งวาง", "Just staged")}</Badge>
-                      ) : null}
-                      {x.late ? (
-                        <Badge tone="outline" icon="!">
-                          {tr("ล่าช้า", "Late")}
-                        </Badge>
-                      ) : null}
-                      <StatusPill status="staged" />
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Button className="w-full" disabled={openLane.length === 0} onClick={createManifest}>
-          ✍ {tr("สร้างใบส่งมอบ", "Create manifest")} ({openLane.length})
-        </Button>
-        <p className="mt-2 text-xs text-silver-metal">
-          {tr(
-            "ใบส่งมอบใช้ตอนมอบพัสดุให้คนขับ",
-            "Manifests are used at driver handover.",
-          )}{" "}
-          <Link href="/pda/shipping/manifests" className="text-gold underline underline-offset-2">
-            {tr("ใบส่งมอบ", "Manifests")}
-          </Link>
-        </p>
-      </section>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button className="w-full md:w-auto md:min-w-64" disabled={openLane.length === 0} onClick={createManifest}>
+            ✍ {tr("สร้างใบส่งมอบ", "Create manifest")} ({openLane.length})
+          </Button>
+          <p className="mt-2 text-xs text-muted">
+            {tr(
+              "ใบส่งมอบใช้ตอนมอบพัสดุให้คนขับ",
+              "Manifests are used at driver handover.",
+            )}{" "}
+            <Link href="/staff/shipping/manifests" className="text-gold-deep underline underline-offset-2">
+              {tr("ใบส่งมอบ", "Manifests")}
+            </Link>
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

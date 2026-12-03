@@ -97,13 +97,13 @@ export function RestockPanel({
             >
               {tr("ยืนยันเปลี่ยนช่อง", "Confirm other bin")}
             </Button>
-            <Button size="sm" variant="secondary" onDark={pda} onClick={() => setRs({ itemRaw: rs.itemRaw })}>
+            <Button size="sm" variant="secondary" onDark={false} onClick={() => setRs({ itemRaw: rs.itemRaw })}>
               {tr("ยกเลิก", "Cancel")}
             </Button>
           </div>
         </div>
       ) : null}
-      <ScanSimulator dark={pda} chips={chips} onScan={onScan} />
+      <ScanSimulator dark={false} chips={chips} onScan={onScan} />
     </div>
   );
 }

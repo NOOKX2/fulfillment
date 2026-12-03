@@ -21,7 +21,7 @@ export function PutawayBoard() {
     <div>
       <nav aria-label={tr("นำทาง", "Navigation")} className="mb-4">
         <Link
-          href="/console/inbound/qc"
+          href="/admin/inbound/qc"
           className="inline-flex min-h-10 items-center gap-2 rounded-control border border-ink px-4 text-sm font-semibold text-ink hover:bg-silver"
         >
           <span aria-hidden>←</span> {tr("ย้อนกลับ", "Back")}
@@ -44,27 +44,11 @@ export function PutawayBoard() {
               {tr("ทางลัด: จบด้วยช่องแนะนำ", "Shortcut: complete with suggested")} ({taskBoard.shortcutTasks.length})
             </button>
           ) : (
-            <Link href="/console/inbound/qc" className="text-sm font-semibold text-gold-deep underline underline-offset-2">
+            <Link href="/admin/inbound/qc" className="text-sm font-semibold text-gold-deep underline underline-offset-2">
               {tr("← คิว QC", "← QC queue")}
             </Link>
           )
         }
-      />
-      <Tabs
-        tabs={[
-          {
-            key: "asn" as const,
-            label: tr("ตาม ASN", "By ASN"),
-            count: data.asns.filter((a) => a.qcApproved && !a.putawayApproved).length,
-          },
-          {
-            key: "tasks" as const,
-            label: tr("งานสแกน", "Scan tasks"),
-            count: data.putaway.filter(isOpen).length,
-          },
-        ]}
-        value={view}
-        onChange={setView}
       />
       {view === "asn" ? <AsnBoard /> : <TaskBoard board={taskBoard} />}
     </div>

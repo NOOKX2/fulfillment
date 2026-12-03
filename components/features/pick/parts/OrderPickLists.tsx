@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { OrderCheckButton } from "@/components/shared/orders/OrderCheckButton";
 import { OrderPrintButton } from "@/components/shared/orders/OrderPrintButtons";
 import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import type { waveOrderPickLists } from "@/lib/domain/pickLists";
 import { useT } from "@/lib/i18n/useT";
+import { useWms } from "@/lib/store/store";
 
 type OrderLists = ReturnType<typeof waveOrderPickLists>;
 
@@ -30,46 +31,46 @@ export function OrderPickLists({
   onConfirm: (orderId: string) => boolean;
 }) {
   const { tr } = useT();
+  const skus = useWms((s) => s.data.skus);
   const muted = dark ? "text-silver-metal" : "text-muted";
-  const border = dark ? "border-silver-metal/40" : "border-silver-metal";
+  const rule = dark ? "border-silver-metal/40" : "border-silver-metal/50";
   const pendingCount = lists.filter(({ order }) => isPending(order.status)).length;
   const allChecked = lists.length > 0 && pendingCount === 0;
 
   if (lists.length > 0) {
     return (
-      <Card dark={dark}>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold">
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">
             {tr("รายการที่ต้องหยิบต่อออเดอร์", "Pick list by order")}
-          </div>
-          <div className={`text-xs tabular-nums ${muted}`}>
+          </h2>
+          <div className={`text-sm tabular-nums ${muted}`}>
             {lists.length - pendingCount}/{lists.length} {tr("ตรวจแล้ว", "checked")}
           </div>
         </div>
-        <ul className="space-y-3">
+
+        <ul className="space-y-5">
           {lists.map(({ order, lines, totalQty }) => {
             const checked = !isPending(order.status);
             return (
               <li
                 key={order.id}
-                className={`rounded-lg border px-3 py-2 ${
+                className={`rounded-lg border-2 border-l-8 border-l-gold px-4 py-3.5 ${
                   checked
                     ? dark
-                      ? "border-gold/50 bg-gold/10"
-                      : "border-gold bg-gold/10"
-                    : border
+                      ? "border-gold/40 bg-gold/10"
+                      : "border-gold/40 bg-gold/5"
+                    : dark
+                      ? "border-silver-metal/40"
+                      : "border-silver-metal/50"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div
-                      className={`font-mono text-sm font-semibold ${
-                        dark ? "text-gold" : "text-gold-deep"
-                      }`}
-                    >
+                    <div className={`font-mono text-base font-bold ${dark ? "text-gold" : "text-ink"}`}>
                       {order.channelOrderNo}
                     </div>
-                    <div className={`mt-0.5 text-xs tabular-nums ${muted}`}>
+                    <div className={`mt-0.5 text-sm tabular-nums ${muted}`}>
                       {lines.length} {tr("รายการ", "lines")} · {totalQty} {tr("ชิ้น", "pcs")}
                     </div>
                   </div>
@@ -79,53 +80,42 @@ export function OrderPickLists({
                     </Badge>
                   ) : null}
                 </div>
-                <ul className="mt-2 space-y-2 text-sm">
-                  {lines.map((ln) => (
-                    <li
-                      key={`${ln.skuId}|${ln.binId ?? ""}`}
-                      className={`flex items-start justify-between gap-2 ${
-                        checked ? muted : ""
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                          <span className={`text-[11px] ${muted}`}>
-                            {tr("ช่อง", "Bin")}
-                          </span>
+
+                <ul className={`divide-y ${rule}`}>
+                  {lines.map((ln) => {
+                    const sku = skus.find((k) => k.id === ln.skuId);
+                    return (
+                      <li
+                        key={`${ln.skuId}|${ln.binId ?? ""}`}
+                        className="flex items-center gap-3 py-3 first:pt-1"
+                      >
+                        <SkuThumb sku={sku} size={48} />
+                        <div className="min-w-0 flex-1">
                           {ln.binPath ? (
-                            <span
-                              className={`font-mono text-base font-bold tracking-wide ${
-                                checked
-                                  ? muted
-                                  : dark
-                                    ? "text-gold"
-                                    : "text-gold-deep"
+                            <div
+                              className={`font-mono text-lg font-bold tracking-wide ${
+                                dark ? "text-gold" : "text-gold-deep"
                               }`}
                             >
                               {ln.binPath}
-                            </span>
+                            </div>
                           ) : (
-                            <span className={`text-xs ${muted}`}>
+                            <div className={`text-sm font-medium ${muted}`}>
                               {tr("ยังไม่ระบุตำแหน่ง", "Location pending")}
-                            </span>
+                            </div>
                           )}
+                          <div className={`mt-0.5 text-sm leading-snug ${dark ? "text-white" : "text-ink"}`}>
+                            {ln.label}
+                          </div>
                         </div>
-                        <div className={`mt-0.5 leading-snug ${checked ? muted : ""}`}>
-                          {ln.label}
-                        </div>
-                      </div>
-                      <span className="shrink-0 pt-0.5 tabular-nums text-base font-bold">
-                        ×{ln.qty}
-                      </span>
-                    </li>
-                  ))}
+                        <span className="shrink-0 tabular-nums text-xl font-bold text-ink">×{ln.qty}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
-                <div className={`mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 ${border}`}>
-                  {checked ? (
-                    <span className={`text-sm font-semibold ${dark ? "text-gold" : "text-gold-deep"}`}>
-                      ✓ {tr("ตรวจแล้ว", "Checked")}
-                    </span>
-                  ) : (
+
+                <div className={`mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-3 ${rule}`}>
+                  {checked ? null : (
                     <OrderCheckButton orderId={order.id} onDark={dark} onConfirmed={onConfirm} />
                   )}
                   <OrderPrintButton orderId={order.id} onDark={dark} />
@@ -134,9 +124,9 @@ export function OrderPickLists({
             );
           })}
         </ul>
-        {/* Console only — PDA keeps just the order cards. */}
+
         {!pda && allChecked && active ? (
-          <div className={`mt-3 border-t pt-3 ${border}`}>
+          <div className={`mt-5 border-t pt-3 ${rule}`}>
             <p className={`text-sm ${muted}`}>
               {tr("ตรวจครบทุกออเดอร์แล้ว — ไปโต๊ะแพ็กได้", "All orders checked — ready for the pack bench.")}
             </p>
@@ -148,13 +138,13 @@ export function OrderPickLists({
             </Link>
           </div>
         ) : null}
-      </Card>
+      </section>
     );
   }
 
   if (!active || pda) return null;
   return (
-    <Card dark={dark}>
+    <section>
       <p className={`text-sm ${muted}`}>
         {tr(
           "ไม่มีออเดอร์ค้างในรอบนี้ — ไปแพ็กออเดอร์ที่ยืนยันแล้ว",
@@ -167,6 +157,6 @@ export function OrderPickLists({
       >
         {tr("ไปโต๊ะแพ็ก", "Go to pack bench")}
       </Link>
-    </Card>
+    </section>
   );
 }

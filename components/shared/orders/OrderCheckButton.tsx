@@ -9,7 +9,7 @@ import { skuLabel } from "@/lib/domain/format";
 import { useT } from "@/lib/i18n/useT";
 import { useWms } from "@/lib/store/store";
 
-/** Opens a modal so floor staff can verify order details, then confirm pick. */
+/** Opens a modal so floor staff can verify each line, then approve to confirm pick. */
 export function OrderCheckButton({
   orderId,
   onDark = false,
@@ -19,12 +19,13 @@ export function OrderCheckButton({
   orderId: string;
   onDark?: boolean;
   className?: string;
-  /** Called when the operator confirms; return false to keep the dialog open. */
+  /** Called when the operator approves; return false to keep the dialog open. */
   onConfirmed?: (orderId: string) => boolean | void;
 }) {
   const { tr, st, lang } = useT();
   const data = useWms((s) => s.data);
   const [open, setOpen] = useState(false);
+  const [checkedSkuIds, setCheckedSkuIds] = useState<Set<string>>(() => new Set());
   const order = data.orders.find((o) => o.id === orderId);
   if (!order) return null;
 
@@ -38,11 +39,32 @@ export function OrderCheckButton({
     };
   });
   const totalQty = lines.reduce((n, x) => n + x.qty, 0);
+  const allChecked = lines.length > 0 && lines.every((ln) => checkedSkuIds.has(ln.skuId));
 
-  const confirm = () => {
+  const openDialog = () => {
+    setCheckedSkuIds(new Set());
+    setOpen(true);
+  };
+
+  const closeDialog = () => {
+    setOpen(false);
+    setCheckedSkuIds(new Set());
+  };
+
+  const toggleLine = (skuId: string) => {
+    setCheckedSkuIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(skuId)) next.delete(skuId);
+      else next.add(skuId);
+      return next;
+    });
+  };
+
+  const approve = () => {
+    if (!allChecked) return;
     const ok = onConfirmed?.(orderId);
     if (ok === false) return;
-    setOpen(false);
+    closeDialog();
   };
 
   return (
@@ -52,18 +74,23 @@ export function OrderCheckButton({
         variant="secondary"
         onDark={onDark}
         className={className}
-        onClick={() => setOpen(true)}
-        title={`${tr("ตรวจและยืนยันหยิบ", "Check & confirm pick")} · ${order.channelOrderNo}`}
+        onClick={openDialog}
+        title={`${tr("ตรวจและอนุมัติหยิบ", "Check & approve pick")} · ${order.channelOrderNo}`}
       >
         ✓ {tr("ตรวจ", "Check")}
       </Button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeDialog}
         title={tr("ตรวจออเดอร์", "Check order")}
         footer={
           <>
-            <Button onClick={confirm}>{tr("ยืนยัน", "Confirm picked")}</Button>
+            <Button variant="secondary" onClick={closeDialog}>
+              {tr("ยกเลิก", "Cancel")}
+            </Button>
+            <Button disabled={!allChecked} onClick={approve}>
+              {tr("อนุมัติ", "Approve")}
+            </Button>
           </>
         }
       >
@@ -107,23 +134,51 @@ export function OrderCheckButton({
             ) : null}
           </dl>
           <div>
-            <div className="mb-1 font-semibold">
-              {tr("รายการสินค้า", "Items")}{" "}
-              <span className="font-normal text-muted">
-                · {lines.length} {tr("รายการ", "lines")} · {totalQty} {tr("ชิ้น", "pcs")}
-              </span>
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="font-semibold">
+                {tr("ตรวจสินค้า", "Check items")}{" "}
+                <span className="font-normal text-muted">
+                  · {lines.length} {tr("รายการ", "lines")} · {totalQty} {tr("ชิ้น", "pcs")}
+                </span>
+              </div>
+              <div className="text-xs tabular-nums text-muted">
+                {checkedSkuIds.size}/{lines.length} {tr("ตรวจแล้ว", "checked")}
+              </div>
             </div>
-            <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-silver-metal px-3 py-2">
-              {lines.map((ln) => (
-                <li key={ln.skuId} className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold leading-snug">{ln.name}</div>
-                    <div className="font-mono text-xs text-muted">{ln.code}</div>
-                  </div>
-                  <span className="shrink-0 tabular-nums font-semibold">×{ln.qty}</span>
-                </li>
-              ))}
+            <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-silver-metal px-2 py-1.5">
+              {lines.map((ln) => {
+                const checked = checkedSkuIds.has(ln.skuId);
+                return (
+                  <li key={ln.skuId}>
+                    <label
+                      className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-control px-2 py-2 ${
+                        checked ? "bg-gold/10" : ""
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-5 shrink-0 accent-gold-deep"
+                        checked={checked}
+                        onChange={() => toggleLine(ln.skuId)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold leading-snug">{ln.name}</span>
+                        <span className="block font-mono text-xs text-muted">{ln.code}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums font-semibold">×{ln.qty}</span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
+            {!allChecked ? (
+              <p className="mt-2 text-xs text-muted">
+                {tr(
+                  "ติ๊กตรวจครบทุกรายการก่อนกดอนุมัติ",
+                  "Check every line before approving",
+                )}
+              </p>
+            ) : null}
           </div>
         </div>
       </Dialog>

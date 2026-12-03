@@ -1,6 +1,5 @@
 "use client";
 
-import { useWms } from "../store/store";
 import type { L10n, Lang } from "../domain/types";
 import { en } from "./en";
 import { statusLabel } from "./status";
@@ -30,7 +29,7 @@ export function makeT(lang: Lang): T {
   };
 }
 
+/** UI copy is Thai-only. */
 export function useT(): T {
-  const lang = useWms((s) => s.data.settings.lang);
-  return makeT(lang);
+  return makeT("th");
 }

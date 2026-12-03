@@ -22,7 +22,7 @@ export function ManifestsList() {
       key: "no",
       header: tr("เลขที่", "No."),
       cell: (m) => (
-        <Link className="font-mono font-semibold underline" href={`/console/shipping/manifests/${m.id}`}>
+        <Link className="font-mono font-semibold underline" href={`/admin/shipping/manifests/${m.id}`}>
           {m.manifestNo}
         </Link>
       ),
@@ -50,7 +50,7 @@ export function ManifestsList() {
           "Scan parcels onto the truck, finish, get the driver's signature, and the system pushes 'shipped' back to the sales channel.",
         )}
         actions={
-          <Link href="/console/shipping/staging" className="underline">
+          <Link href="/admin/shipping/staging" className="underline">
             {tr("ไปหน้าจัดเรียง →", "Go to staging →")}
           </Link>
         }
@@ -65,7 +65,7 @@ export function ManifestsList() {
                 size="sm"
                 onClick={() => {
                   const res = actions.createManifest({ carrier: cfg.code });
-                  if (res.ok) router.push(`/console/shipping/manifests/${res.data.manifestId}`);
+                  if (res.ok) router.push(`/admin/shipping/manifests/${res.data.manifestId}`);
                 }}
               >
                 ✍ {l(cfg.name)} ({count})

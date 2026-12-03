@@ -35,7 +35,7 @@ export function ConsoleQc() {
   const [tab, setTab] = useState<Tab>("open");
   const [q, setQ] = useState("");
   const detail = (a: Asn) =>
-    a.qcApproved ? `/console/putaway/asn/${a.id}` : `/console/inbound/asn/${a.id}`;
+    a.qcApproved ? `/admin/putaway/asn/${a.id}` : `/admin/inbound/asn/${a.id}`;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const poNo = (a: Asn) => data.pos.find((p) => p.id === a.poId)?.poNo ?? "-";
 
@@ -76,7 +76,7 @@ export function ConsoleQc() {
       case "inspecting":
         return { text: tr("กำลังตรวจคุณภาพ", "Inspecting quality"), tone: "outline" as const };
       case "ready":
-        return { text: tr("พร้อมอนุมัติ QC", "Ready to approve QC"), tone: "solid" as const };
+        return { text: tr("ตรวจครบ กำลังอนุมัติ", "QC complete"), tone: "solid" as const };
     }
   };
 
@@ -170,11 +170,11 @@ export function ConsoleQc() {
       <PageHeader
         title={tr("ตรวจคุณภาพ (QC)", "Quality control (QC)")}
         subtitle={tr(
-          "คิวตรวจและอนุมัติ QC · หลังอนุมัติจะไปที่เมนูสแกนเข้าคลัง",
-          "QC queue and approve · after approval continue under Warehouse scan",
+          "ภาพรวมคิว QC (อนุมัติอัตโนมัติเมื่อ PDA ตรวจครบ) · จากนั้นไปที่เมนูสแกนเข้าคลัง",
+          "QC queue overview (auto-approved when PDA finishes) · then Warehouse scan",
         )}
         actions={
-          <Link href="/console/putaway" className="text-sm font-semibold text-gold-deep underline underline-offset-2">
+          <Link href="/admin/putaway" className="text-sm font-semibold text-gold-deep underline underline-offset-2">
             {tr("สแกนเข้าคลัง →", "Warehouse scan →")}
           </Link>
         }

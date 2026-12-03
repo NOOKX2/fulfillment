@@ -74,7 +74,7 @@ export function AsnList() {
     );
 
   const detail = (a: Asn) =>
-    a.qcApproved ? `/console/putaway/asn/${a.id}` : `/console/inbound/asn/${a.id}`;
+    a.qcApproved ? `/admin/putaway/asn/${a.id}` : `/admin/inbound/asn/${a.id}`;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   const progressOf = (a: Asn) => {

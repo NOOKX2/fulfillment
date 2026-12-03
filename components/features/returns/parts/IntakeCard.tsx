@@ -13,7 +13,7 @@ export function IntakeCard({ ret, pda }: { ret: ReturnOrder; pda: boolean }) {
   const sub = pda ? "text-silver-metal" : "text-muted";
   const onScan = (raw: string) => actions.returnIntake({ raw });
   return (
-    <Card dark={pda}>
+    <Card dark={false}>
       <CardTitle>{tr("รับของคืนเข้าคลัง", "Receive the returned parcel")}</CardTitle>
       <p className={`mb-2 text-sm ${sub}`}>
         {tr("สแกน RMA เลขพัสดุตีกลับ หรือใบปะหน้าเดิมบนกล่อง", "Scan the RMA, return tracking number, or the original airway bill on the box.")}
@@ -21,7 +21,7 @@ export function IntakeCard({ ret, pda }: { ret: ReturnOrder; pda: boolean }) {
       <ScanInput pda={pda} onScan={onScan} label={tr("สแกนรับของคืน", "Scan to receive")} />
       <div className="mt-3">
         <ScanSimulator
-          dark={pda}
+          dark={false}
           chips={[
             { label: `RMA ${ret.rmaNo}`, value: ret.rmaNo },
             { label: `${tr("เลขพัสดุตีกลับ", "Return tracking")} ${ret.returnTrackingNo}`, value: ret.returnTrackingNo },

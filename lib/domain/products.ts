@@ -43,6 +43,23 @@ export function upsertCategory(
   return ok({ id });
 }
 
+/** Seeded product photos keyed by model code (kept in sync with `lib/store/seed.ts`). */
+const SEED_IMAGE_BY_MODEL: Record<string, string> = {
+  "BB-ORG-42-6P": "/products/bb-org-42.jpg",
+  "BB-ORG-75-6P": "/products/bb-org-75.jpg",
+  "BB-ORG-200-3P": "/products/bb-org-200.jpg",
+  "BB-COL-42-6P": "/products/bb-col-42.jpg",
+  "BB-COL-200-3P": "/products/bb-col-200.jpg",
+  "BB-COL-200-6P": "/products/bb-col-200-6pack.jpg",
+  "BB-COL-250-3P": "/products/bb-col-250.jpg",
+  "BB-GIN-42-6P": "/products/bb-gin-42.jpg",
+  "BB-GIN-42-12P": "/products/bb-gin-42-12.jpg",
+  "BB-GIN-75-6P": "/products/bb-gin-75.jpg",
+  "HT-CF-ORIG-20S": "/products/ht-orig.jpg",
+  "HT-CF-LATTE-20S": "/products/ht-latte.jpg",
+  "HT-CF-MOCHA-20S": "/products/ht-mocha.jpg",
+};
+
 /** Fill missing location fields on older seeded SKUs. */
 export function normalizeSkuLocations(s: AppState): void {
   for (const sku of s.skus) {
@@ -51,6 +68,9 @@ export function normalizeSkuLocations(s: AppState): void {
     if (sku.maxQty == null || !Number.isFinite(sku.maxQty)) sku.maxQty = 60;
     if (sku.minQty > sku.maxQty) sku.maxQty = sku.minQty;
     if (sku.active == null) sku.active = true;
+    if (!sku.imageUrl && sku.modelCode && SEED_IMAGE_BY_MODEL[sku.modelCode]) {
+      sku.imageUrl = SEED_IMAGE_BY_MODEL[sku.modelCode];
+    }
   }
 }
 

@@ -35,7 +35,7 @@ export function OutboxPage() {
       cell: (e) => {
         const o = data.orders.find((x) => x.id === e.orderId);
         return o ? (
-          <Link className="underline" href={`/console/orders/${o.id}`}>
+          <Link className="underline" href={`/admin/orders/${o.id}`}>
             {o.channelOrderNo}
           </Link>
         ) : (

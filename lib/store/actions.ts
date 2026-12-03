@@ -80,7 +80,6 @@ import {
 } from "../domain/waves";
 import { parseScan } from "../scan/parse";
 import { fail, ok } from "../domain/core";
-import type { Lang } from "../domain/types";
 import { replaceData, run, useWms, getData } from "./store";
 import { SCHEMA_VERSION } from "./empty";
 import { buildSeed } from "./seed";
@@ -99,6 +98,7 @@ export const actions = {
     if (d.seeded && d.schemaVersion === SCHEMA_VERSION) {
       run(
         (s) => {
+          s.settings.lang = "th";
           recoverOutbox(s);
           normalizeSkuLocations(s);
           return { ok: true, data: undefined };
@@ -107,21 +107,11 @@ export const actions = {
       );
       return;
     }
-    replaceData(buildSeed(nowISO(), d.settings.lang));
+    replaceData(buildSeed(nowISO(), "th"));
   },
   resetDemo() {
-    const lang = getData().settings.lang;
     clearSignatures();
-    replaceData(buildSeed(nowISO(), lang));
-  },
-  setLang(lang: Lang) {
-    run(
-      (s) => {
-        s.settings.lang = lang;
-        return { ok: true, data: undefined };
-      },
-      { notifyError: false },
-    );
+    replaceData(buildSeed(nowISO(), "th"));
   },
   setSetting<K extends "soundOn" | "vibrateOn" | "failOutboxNext">(
     key: K,
@@ -158,42 +148,7 @@ export const actions = {
       successText: { th: "บันทึกส่วนต่างแล้ว", en: "Discrepancy logged" },
     });
   },
-  /** Admin confirms the QC outcome. The QC step stays in progress until this is pressed. */
-  approveQc(asnId: string) {
-    return run(
-      (s) => {
-        const a = s.asns.find((x) => x.id === asnId);
-        if (!a) return fail("ASN_NOT_FOUND");
-        const lots = s.receipts.filter((r) => r.asnId === asnId && r.qty > 0);
-        if (lots.length === 0) return fail("QC_NOT_DONE");
-        const waiting = lots.some((r) => r.qty - r.qcDone > 0);
-        if (waiting) return fail("QC_NOT_DONE");
-        a.qcApproved = true;
-        return ok(undefined);
-      },
-      { successText: { th: "อนุมัติผล QC แล้ว", en: "QC result approved" } },
-    );
-  },
-  /** Admin confirms every putaway task of the ASN is done: stock is live. */
-  completeAsnPutaway(asnId: string) {
-    return run(
-      (s) => {
-        const a = s.asns.find((x) => x.id === asnId);
-        if (!a) return fail("ASN_NOT_FOUND");
-        const lots = s.receipts.filter((r) => r.asnId === asnId);
-        const tasks = s.putaway.filter(
-          (t) =>
-            t.status !== "cancelled" &&
-            lots.some((r) => r.skuId === t.skuId && r.lotNo === t.lotNo),
-        );
-        if (tasks.length === 0 || tasks.some((t) => t.status !== "completed"))
-          return fail("PUTAWAY_NOT_DONE");
-        a.putawayApproved = true;
-        return ok(undefined);
-      },
-      { successText: { th: "ปิดงานรับสินค้าแล้ว", en: "Inbound completed" } },
-    );
-  },
+  // QC and putaway approval are automatic (see submitQc / completePutaway in the domain layer).
   closeAsn(input: Args<typeof closeAsn>) {
     return run((s, c) => closeAsn(s, c, input), {
       successText: { th: "ปิด ASN แล้ว", en: "ASN closed" },

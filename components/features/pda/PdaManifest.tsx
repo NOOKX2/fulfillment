@@ -31,36 +31,36 @@ export function PdaManifestList() {
 
   return (
     <div>
-      <Link href="/pda/shipping" className="mb-3 inline-block text-sm text-gold underline underline-offset-2">
+      <Link href="/staff/shipping" className="mb-3 inline-block text-sm text-gold-deep underline underline-offset-2">
         ← {tr("รอบขนส่ง", "Shipping rounds")}
       </Link>
       <h1 className="mb-1 text-xl font-bold">{tr("ใบส่งมอบ", "Manifests")}</h1>
-      <p className="mb-4 text-sm text-silver-metal">
+      <p className="mb-4 text-sm text-muted">
         {tr("เช็คพัสดุขึ้นรถ แล้วให้คนขับเซ็นรับ", "Confirm parcels onto the truck, then get the driver signature.")}
       </p>
 
       {open.length === 0 ? (
-        <p className="mb-4 text-sm text-silver-metal">
+        <p className="mb-4 text-sm text-muted">
           {tr("ยังไม่มีใบส่งมอบค้าง – สร้างจากเลนขนส่ง", "No open manifests – create one from a carrier lane.")}{" "}
-          <Link href="/pda/shipping" className="text-gold underline underline-offset-2">
+          <Link href="/staff/shipping" className="text-gold-deep underline underline-offset-2">
             {tr("รอบขนส่ง", "Shipping")}
           </Link>
         </p>
       ) : (
-        <ul className="mb-6 space-y-3">
+        <ul className="mb-6 divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
           {open.map((m) => {
             const cfg = data.settings.carriers.find((c) => c.code === m.carrier);
             return (
               <li key={m.id}>
                 <Link
-                  href={`/pda/shipping/manifests/${m.id}`}
-                  className="block rounded-lg border border-silver-metal/50 p-4 hover:border-gold"
+                  href={`/staff/shipping/manifests/${m.id}`}
+                  className="block min-h-14 border-l-8 border-gold py-3.5 pl-3.5 pr-1 hover:bg-white/5"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold">{m.manifestNo}</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-lg font-bold">{m.manifestNo}</span>
                     <StatusPill status={m.status} />
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-silver-metal">
+                  <div className="mt-1 flex items-center gap-2 text-sm text-muted">
                     {cfg ? <CarrierLogo code={cfg.code} size={28} /> : null}
                     <span>
                       {cfg ? l(cfg.name) : m.carrier} · {m.shipmentIds.length} {tr("พัสดุ", "parcels")}
@@ -79,10 +79,10 @@ export function PdaManifestList() {
           <ul className="space-y-2 text-sm">
             {done.map((m) => (
               <li key={m.id}>
-                <Link href={`/pda/shipping/manifests/${m.id}`} className="text-gold underline underline-offset-2">
+                <Link href={`/staff/shipping/manifests/${m.id}`} className="text-gold-deep underline underline-offset-2">
                   {m.manifestNo}
                 </Link>
-                <span className="text-silver-metal">
+                <span className="text-muted">
                   {" "}
                   · {m.driverName} · {m.signedAt ? `${localDate(m.signedAt)} ${localHM(m.signedAt)}` : ""}
                 </span>
@@ -116,8 +116,8 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
   if (!m) {
     return (
       <div>
-        <p className="text-silver-metal">{tr("ไม่พบใบส่งมอบ", "Manifest not found")}</p>
-        <Link href="/pda/shipping/manifests" className="mt-2 inline-block text-sm text-gold underline underline-offset-2">
+        <p className="text-muted">{tr("ไม่พบใบส่งมอบ", "Manifest not found")}</p>
+        <Link href="/staff/shipping/manifests" className="mt-2 inline-block text-sm text-gold-deep underline underline-offset-2">
           ← {tr("ใบส่งมอบ", "Manifests")}
         </Link>
       </div>
@@ -152,7 +152,7 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
 
   return (
     <div className="space-y-4">
-      <Link href="/pda/shipping/manifests" className="inline-block text-sm text-gold underline underline-offset-2">
+      <Link href="/staff/shipping/manifests" className="inline-block text-sm text-gold-deep underline underline-offset-2">
         ← {tr("ใบส่งมอบ", "Manifests")}
       </Link>
 
@@ -160,7 +160,7 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
         {cfg ? <CarrierLogo code={cfg.code} size={44} /> : null}
         <div className="min-w-0">
           <h1 className="font-mono text-xl font-bold">{m.manifestNo}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-silver-metal">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>{cfg ? l(cfg.name) : st(m.carrier)}</span>
             {cfg ? (
               <>
@@ -176,11 +176,11 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
       {scanning ? (
         <div className="space-y-1.5 rounded-lg border border-silver-metal/40 px-3 py-3">
           <div className="flex justify-between text-sm">
-            <span className="tabular-nums font-semibold text-white">
+            <span className="tabular-nums font-semibold text-ink">
               {confirmed} / {rows.length} {tr("ขึ้นรถแล้ว", "on truck")}
             </span>
             {unresolved > 0 ? (
-              <span className="text-silver-metal">
+              <span className="text-muted">
                 {tr("รอ", "Pending")} {unresolved}
               </span>
             ) : null}
@@ -191,17 +191,22 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
 
       <section>
         <h2 className="mb-2 text-base font-semibold">{tr("พัสดุในใบส่งมอบ", "Parcels")}</h2>
-        <ul className="space-y-2">
+        <ul className="divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
           {rows.map((x) => {
             const done = m.scannedShipmentIds.includes(x.id);
             const ex = exceptionOf(x.id);
             const order = data.orders.find((o) => o.id === x.orderId);
             return (
-              <li key={x.id} className="rounded-lg border border-silver-metal/40 px-3 py-3">
+              <li
+                key={x.id}
+                className={`border-l-8 py-3 pl-3.5 pr-1 ${
+                  done ? "border-gold/50 bg-gold/10" : "border-gold"
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-mono text-sm font-semibold text-gold">{x.trackingNo}</div>
-                    <div className="text-xs text-silver-metal">
+                    <div className="font-mono text-sm font-semibold text-gold-deep">{x.trackingNo}</div>
+                    <div className="text-xs text-muted">
                       {order?.channelOrderNo ?? "-"} · {order?.buyerName ?? ""}
                     </div>
                     {x.late ? (
@@ -233,7 +238,6 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
                         <Button
                           size="sm"
                           variant="secondary"
-                          onDark
                           onClick={() =>
                             actions.manifestException({
                               manifestId: m.id,
@@ -247,7 +251,6 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
                         <Button
                           size="sm"
                           variant="secondary"
-                          onDark
                           onClick={() =>
                             actions.manifestException({
                               manifestId: m.id,
@@ -274,7 +277,7 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
             {tr("ปิดรายการ – พร้อมเซ็น", "Finish – ready to sign")}
           </Button>
           {unresolved > 0 ? (
-            <p className="text-xs text-silver-metal">
+            <p className="text-xs text-muted">
               {tr(
                 `เหลือ ${unresolved} ชิ้นที่ยังไม่ยืนยันหรือบันทึกความผิดปกติ`,
                 `${unresolved} parcel(s) still unconfirmed or without an exception`,
@@ -313,7 +316,7 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
 
       {m.status === "handed_over" ? (
         <section className="space-y-3 rounded-lg border border-gold/50 bg-gold/10 p-3" role="status">
-          <h2 className="text-base font-semibold text-gold">{tr("ส่งมอบแล้ว", "Handed over")}</h2>
+          <h2 className="text-base font-semibold text-gold-deep">{tr("ส่งมอบแล้ว", "Handed over")}</h2>
           <p className="text-sm">
             {m.driverName} · {m.vehiclePlate}
             {m.signedAt ? ` · ${localDate(m.signedAt)} ${localHM(m.signedAt)}` : ""}
@@ -321,7 +324,7 @@ export function PdaManifestDetail({ manifestId }: { manifestId: string }) {
           <Button className="w-full" onClick={() => window.print()}>
             🖨 {tr("พิมพ์ใบส่งมอบ", "Print manifest")}
           </Button>
-          <Link href="/pda/shipping" className="inline-block text-sm text-gold underline underline-offset-2">
+          <Link href="/staff/shipping" className="inline-block text-sm text-gold-deep underline underline-offset-2">
             ← {tr("กลับรอบขนส่ง", "Back to shipping")}
           </Link>
         </section>

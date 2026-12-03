@@ -70,7 +70,7 @@ export function Settings() {
           )}
         </p>
         <Link
-          href="/console/products"
+          href="/admin/products"
           className="inline-flex min-h-11 items-center rounded-control bg-gold px-4 text-sm font-semibold text-ink hover:brightness-95"
         >
           {tr("ไปที่เก็บสินค้า →", "Go to product locations →")}

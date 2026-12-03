@@ -13,7 +13,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
     return (
       <EmptyState>
         {tr("ไม่พบรายการคืน", "Return not found")}{" "}
-        <Link className="underline" href="/console/returns">
+        <Link className="underline" href="/admin/returns">
           {tr("กลับ", "Back")}
         </Link>
       </EmptyState>
@@ -24,7 +24,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
       <PageHeader
         title={tr("รายละเอียดการรับคืน", "Return detail")}
         actions={
-          <Link href="/console/returns" className="underline">
+          <Link href="/admin/returns" className="underline">
             {tr("← ทั้งหมด", "← All")}
           </Link>
         }

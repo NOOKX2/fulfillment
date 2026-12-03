@@ -73,7 +73,7 @@ export function ReceivePanel({ asnId, pda = false }: { asnId: string; pda?: bool
   }, [asn, skus, lang, tr]);
 
   if (!asn) return null;
-  const dark = pda;
+  const dark = false; // PDA uses the light theme (see .pda-light)
 
   return (
     <div className="space-y-4">

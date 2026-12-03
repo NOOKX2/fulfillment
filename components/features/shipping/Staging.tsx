@@ -40,7 +40,7 @@ export function Staging() {
 
   const create = (carrier: string) => {
     const res = actions.createManifest({ carrier: carrier as "flash" });
-    if (res.ok) router.push(`/console/shipping/manifests/${res.data.manifestId}`);
+    if (res.ok) router.push(`/admin/shipping/manifests/${res.data.manifestId}`);
   };
 
   return (

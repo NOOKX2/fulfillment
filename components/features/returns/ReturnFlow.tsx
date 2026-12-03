@@ -27,7 +27,7 @@ export function ReturnFlow({ returnId, pda = false }: { returnId: string; pda?: 
 
   return (
     <div className="space-y-4">
-      <ReturnHeader ret={ret} order={order} dark={pda} />
+      <ReturnHeader ret={ret} order={order} dark={false} />
 
       {ret.status === "expected" ? <IntakeCard ret={ret} pda={pda} /> : null}
 
@@ -36,7 +36,7 @@ export function ReturnFlow({ returnId, pda = false }: { returnId: string; pda?: 
       ) : null}
 
       {ret.status !== "expected" ? (
-        <Card dark={pda}>
+        <Card dark={false}>
           <CardTitle>{tr("รายการสินค้า", "Items")}</CardTitle>
           <ul className="space-y-3">
             {ret.lines.map((line) => (

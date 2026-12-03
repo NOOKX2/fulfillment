@@ -44,7 +44,7 @@ export function HandoffCard({
             ) : null}
             {handoff.carrier ? (
               <Link
-                href={`/pda/shipping/${handoff.carrier}`}
+                href={`/staff/shipping/${handoff.carrier}`}
                 className={`inline-flex min-h-11 items-center rounded-control px-4 text-sm font-semibold ${
                   handoff.waveDone
                     ? "bg-gold text-ink"
@@ -74,7 +74,7 @@ export function HandoffCard({
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           <Link
-            href="/console/pack/bench"
+            href="/admin/pack/bench"
             className="inline-flex min-h-11 items-center rounded-control bg-gold px-4 text-sm font-semibold text-ink"
           >
             {tr("ไปโต๊ะแพ็ก", "Go to pack bench")}

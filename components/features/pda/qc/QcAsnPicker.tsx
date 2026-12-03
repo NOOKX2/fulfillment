@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@/components/ui/Badge";
 import { asnSetLabel } from "@/lib/domain/format";
 import type { Asn } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
@@ -24,44 +23,56 @@ export function QcAsnPicker({
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">{tr("ตรวจคุณภาพ (QC)", "Quality control")}</h1>
-      {notFound ? <p className="text-silver-metal">{tr("ไม่พบ ASN", "ASN not found")}</p> : null}
+      {notFound ? <p className="text-muted">{tr("ไม่พบ ASN", "ASN not found")}</p> : null}
       {asns.length === 0 ? (
-        <p className="text-silver-metal">
+        <p className="text-muted">
           {tr("ไม่มีคิว QC", "No QC queue")} ·{" "}
-          <Link href="/pda/putaway" className="text-gold underline underline-offset-2">
+          <Link href="/staff/putaway" className="text-gold-deep underline underline-offset-2">
             {tr("เข้าคลัง", "Putaway")}
           </Link>
         </p>
       ) : null}
-      <ul className="space-y-3">
+      <ul className="divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
         {asns.map((a) => {
           const po = data.pos.find((p) => p.id === a.poId);
           const pending = asnPending(a, data.receipts).length;
           const doneLots = asnFinished(a, data.receipts).length;
           const itemCount = a.lines.length;
+          const done = !!a.qcApproved || (pending === 0 && doneLots > 0);
           return (
             <li key={a.id}>
               <button
                 type="button"
                 onClick={() => onOpen(a.id)}
-                className="block w-full rounded-lg border border-silver-metal/50 p-4 text-left hover:border-gold"
+                className={`block min-h-14 w-full border-l-8 py-3.5 pl-3.5 pr-1 text-left hover:bg-white/5 ${
+                  done ? "border-gold/50 bg-gold/10" : "border-gold"
+                }`}
               >
-                <div className="mb-1 flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="text-lg font-bold leading-snug">{asnSetLabel(data, a, lang)}</div>
-                    <div className="mt-0.5 text-sm text-silver-metal">
+                    <div className="flex items-center gap-1.5 text-lg font-bold leading-snug text-ink">
+                      {done ? (
+                        <span aria-hidden className="text-gold-deep">
+                          ✓
+                        </span>
+                      ) : null}
+                      {asnSetLabel(data, a, lang)}
+                    </div>
+                    <div className="mt-0.5 text-sm text-muted">
                       {tr(`${itemCount} รายการในชุด`, `${itemCount} items in set`)}
                     </div>
                   </div>
-                  <Badge tone={pending > 0 || doneLots === 0 ? "outline" : "solid"} className="shrink-0">
-                    {pending > 0
-                      ? tr(`รอ ${pending} ล็อต`, `${pending} lots`)
-                      : doneLots > 0
-                        ? tr("รออนุมัติ", "Await approve")
+                  <span
+                    className={`shrink-0 pt-1 text-sm font-semibold ${done ? "text-muted" : "text-gold-deep"}`}
+                  >
+                    {done
+                      ? tr("ตรวจครบ", "QC done")
+                      : pending > 0
+                        ? tr(`รอ ${pending} ล็อต`, `${pending} lots`)
                         : tr("เริ่มตรวจ", "Start")}
-                  </Badge>
+                  </span>
                 </div>
-                <div className="text-sm text-silver-metal">
+                <div className="mt-1 text-xs text-muted">
                   <span className="font-mono">{a.asnNo}</span>
                   <span className="mx-1.5">·</span>
                   {po?.poNo ?? "-"}

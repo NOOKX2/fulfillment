@@ -46,6 +46,8 @@ export interface Sku {
   minQty: number;
   maxQty: number;
   active: boolean;
+  /** Optional product photo URL; a drawn thumbnail is used when missing. */
+  imageUrl?: string;
 }
 /** Prefer storage zones (and optional aisles) for a brand and/or category. */
 export interface StoragePolicy {

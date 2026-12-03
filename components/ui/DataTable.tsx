@@ -16,6 +16,7 @@ export function DataTable<T>({
   onRowClick,
   dense = false,
   framed = true,
+  rowClassName,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -25,6 +26,8 @@ export function DataTable<T>({
   dense?: boolean;
   /** Outer border + rounded frame around the table. */
   framed?: boolean;
+  /** Extra classes per row (e.g. exception highlight). Overrides zebra background when it sets one. */
+  rowClassName?: (row: T) => string | undefined;
 }) {
   if (rows.length === 0 && empty) {
     return (
@@ -59,7 +62,7 @@ export function DataTable<T>({
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={`${i % 2 === 1 ? "bg-silver/60" : "bg-white"} ${
                 onRowClick ? "cursor-pointer hover:bg-gold/20" : ""
-              } border-t border-silver`}
+              } border-t border-silver ${rowClassName?.(row) ?? ""}`}
             >
               {columns.map((c) => (
                 <td

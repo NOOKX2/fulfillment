@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/Badge";
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { Card } from "@/components/ui/Card";
 import { PathBreadcrumb } from "@/components/ui/PathBreadcrumb";
 import { skuLabel } from "@/lib/domain/format";
@@ -44,8 +45,11 @@ export function StopCard({
       <div className="mb-3">
         <PathBreadcrumb bin={bin} large />
       </div>
-      <div className="text-xl font-bold">{skuLabel(sku, lang)}</div>
-      <div className={`text-sm ${muted}`}>
+      <div className="flex items-center gap-3">
+        <SkuThumb sku={sku} size={72} />
+        <div className="min-w-0 text-xl font-bold">{skuLabel(sku, lang)}</div>
+      </div>
+      <div className={`mt-2 text-sm ${muted}`}>
         {tr("ล็อต", "Lot")} <span className="font-mono">{task.lotNo}</span>
         {orders.length > 0 ? (
           <>

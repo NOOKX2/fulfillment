@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/Card";
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { skuLabel } from "@/lib/domain/format";
 import type { AppState, Lang, ReceiptLine, Sku } from "@/lib/domain/types";
 
@@ -26,16 +27,7 @@ export function ProductCell({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <span
-        aria-hidden
-        className={`flex size-10 shrink-0 items-center justify-center rounded-md border text-xs font-bold ${
-          dark
-            ? "border-silver-metal/50 text-gold"
-            : "border-silver-metal bg-silver text-muted"
-        }`}
-      >
-        {sku ? sku.name.en.slice(0, 2).toUpperCase() : "?"}
-      </span>
+      <SkuThumb sku={sku} size={40} />
       <span className="min-w-0">
         <span className="block font-medium">{skuLabel(sku, lang)}</span>
         <span

@@ -24,42 +24,52 @@
     background: var(--color-white);
     color: var(--color-ink);
   }
+
   body {
     font-family: var(--font-sans);
-    line-height: 1.6; /* Thai needs >= 1.5 so tone marks are not clipped */
+    line-height: 1.6;
+    /* Thai needs >= 1.5 so tone marks are not clipped */
     background: var(--color-white);
     color: var(--color-ink);
   }
+
   :focus-visible {
     outline: 3px solid var(--color-gold-deep);
     outline-offset: 2px;
   }
+
   .on-ink :focus-visible {
     outline-color: var(--color-gold);
   }
+
   table {
     font-variant-numeric: tabular-nums;
   }
 }
 
 @keyframes beacon {
+
   0%,
   100% {
     opacity: 1;
     transform: scale(1);
   }
+
   50% {
     opacity: 0.35;
     transform: scale(1.12);
   }
 }
+
 .beacon-pulse {
   animation: beacon 0.8s ease-in-out infinite;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .beacon-pulse {
     animation: none;
   }
+
   *,
   *::before,
   *::after {
@@ -79,6 +89,7 @@
   border-radius: var(--radius-control);
   font-weight: 600;
 }
+
 .skip-link:focus {
   top: 0.5rem;
 }
@@ -88,25 +99,32 @@
   size: 100mm 150mm;
   margin: 0;
 }
+
 @page a4 {
   size: A4;
   margin: 12mm;
 }
+
 .print-awb {
   page: awb;
 }
+
 .print-a4 {
   page: a4;
 }
+
 @media print {
+
   html,
   body {
     height: auto !important;
     overflow: visible !important;
   }
+
   body * {
     visibility: hidden;
   }
+
   .print-area,
   .print-area * {
     visibility: visible;
@@ -114,12 +132,14 @@
     background: #fff !important;
     border-color: #000 !important;
   }
+
   .print-area {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
   }
+
   .no-print {
     display: none !important;
   }

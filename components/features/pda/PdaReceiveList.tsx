@@ -17,13 +17,13 @@ export function PdaReceiveList() {
       </p>
       <div className="flex flex-col gap-3">
         <Link
-          href="/pda/qc"
+          href="/staff/qc"
           className="flex min-h-14 items-center justify-center rounded-control bg-gold text-base font-semibold text-ink"
         >
           {tr("ไปคิว QC ตาม PO →", "Go to PO QC queue →")}
         </Link>
         <Link
-          href="/pda/putaway"
+          href="/staff/putaway"
           className="flex min-h-14 items-center justify-center rounded-control border border-gold text-base font-semibold text-gold"
         >
           {tr("สแกนเข้าคลัง (นับ + จัดเก็บ) →", "Warehouse scan (count + putaway) →")}

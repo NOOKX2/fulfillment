@@ -33,17 +33,13 @@ export const th = {
   "nav.group.returns": "6 · ตีกลับ",
   "nav.group.system": "ระบบ",
 
-  "mode.pda": "เปิดโหมด PDA",
-  "mode.console": "กลับคอนโซล",
-
-  "pda.home": "เมนู PDA",
+  "pda.home": "เมนู Staff",
   "pda.receive": "รับสินค้า",
   "pda.putaway": "จัดเก็บ",
   "pda.pick": "หยิบสินค้า",
   "pda.shipping": "ขนส่ง",
   "pda.returns": "รับคืน",
 
-  "common.language": "ภาษา",
   "common.scan": "สแกน",
   "common.scanPrompt": "สแกนหรือพิมพ์บาร์โค้ดแล้วกด Enter",
   "common.save": "บันทึก",

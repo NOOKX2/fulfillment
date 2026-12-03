@@ -30,7 +30,7 @@ export function AsnBoard() {
       cell: (a) => (
         <div>
           <Link
-            href={`/console/putaway/asn/${a.id}`}
+            href={`/admin/putaway/asn/${a.id}`}
             className="font-mono font-semibold text-gold-deep underline underline-offset-2"
             onClick={(e) => e.stopPropagation()}
           >
@@ -115,10 +115,10 @@ export function AsnBoard() {
         columns={cols}
         rows={rows}
         rowKey={(a) => a.id}
-        onRowClick={(a) => router.push(`/console/putaway/asn/${a.id}`)}
+        onRowClick={(a) => router.push(`/admin/putaway/asn/${a.id}`)}
         empty={
           tab === "open"
-            ? tr("ยังไม่มี ASN รอเข้าคลัง — อนุมัติ QC ก่อน", "No ASNs awaiting putaway — approve QC first")
+            ? tr("ยังไม่มี ASN รอเข้าคลัง — รอ PDA ตรวจ QC", "No ASNs awaiting putaway — waiting for PDA QC")
             : tr("ยังไม่มี ASN ที่เข้าคลังครบ", "No fully put-away ASNs yet")
         }
       />

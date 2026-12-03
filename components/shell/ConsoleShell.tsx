@@ -7,7 +7,6 @@ import { ScanInput } from "../scan/ScanInput";
 import { SoundToggle } from "../scan/SoundToggle";
 import { Badge } from "../ui/Badge";
 import { Hydrated } from "./Hydrated";
-import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ProfileMenu } from "./ProfileMenu";
 import { routeForScan } from "@/lib/scan/route";
 import { useT } from "@/lib/i18n/useT";
@@ -26,52 +25,52 @@ interface NavGroup {
 }
 
 const NAV: NavGroup[] = [
-  { key: "nav.group.system", items: [{ href: "/console", key: "nav.dashboard", icon: "◆" }] },
+  { key: "nav.group.system", items: [{ href: "/admin", key: "nav.dashboard", icon: "◆" }] },
   {
     key: "nav.group.inbound",
-    items: [{ href: "/console/inbound/qc", key: "nav.qc", icon: "✓" }],
+    items: [{ href: "/admin/inbound/qc", key: "nav.qc", icon: "✓" }],
   },
   {
     key: "nav.group.putaway",
     items: [
-      { href: "/console/putaway", key: "nav.putaway", icon: "⇥" },
-      { href: "/console/locations", key: "nav.locations", icon: "▦" },
+      { href: "/admin/putaway", key: "nav.putaway", icon: "⇥" },
+      { href: "/admin/locations", key: "nav.locations", icon: "▦" },
     ],
   },
   {
     key: "nav.group.orders",
     items: [
-      { href: "/console/orders", key: "nav.orders", icon: "☰" },
-      { href: "/console/inventory", key: "nav.inventory", icon: "▥" },
-      { href: "/console/inventory/quarantine", key: "nav.quarantine", icon: "⛔" },
+      { href: "/admin/orders", key: "nav.orders", icon: "☰" },
+      { href: "/admin/inventory", key: "nav.inventory", icon: "▥" },
+      { href: "/admin/inventory/quarantine", key: "nav.quarantine", icon: "⛔" },
     ],
   },
   {
     key: "nav.group.pickpack",
     items: [
-      { href: "/console/waves", key: "nav.waves", icon: "≋" },
-      { href: "/console/pack", key: "nav.pack", icon: "▣" },
-      { href: "/console/pack/bench", key: "nav.packBench", icon: "⚑" },
+      { href: "/admin/waves", key: "nav.waves", icon: "≋" },
+      { href: "/admin/pack", key: "nav.pack", icon: "▣" },
+      { href: "/admin/pack/bench", key: "nav.packBench", icon: "⚑" },
     ],
   },
   {
     key: "nav.group.shipping",
     items: [
-      { href: "/console/shipping/staging", key: "nav.staging", icon: "▤" },
-      { href: "/console/shipping/manifests", key: "nav.manifests", icon: "✍" },
-      { href: "/console/integrations/outbox", key: "nav.outbox", icon: "⇪" },
+      { href: "/admin/shipping/staging", key: "nav.staging", icon: "▤" },
+      { href: "/admin/shipping/manifests", key: "nav.manifests", icon: "✍" },
+      { href: "/admin/integrations/outbox", key: "nav.outbox", icon: "⇪" },
     ],
   },
-  { key: "nav.group.returns", items: [{ href: "/console/returns", key: "nav.returns", icon: "↩" }] },
+  { key: "nav.group.returns", items: [{ href: "/admin/returns", key: "nav.returns", icon: "↩" }] },
   {
     key: "nav.group.master",
-    items: [{ href: "/console/products", key: "nav.storageRules", icon: "⌂" }],
+    items: [{ href: "/admin/products", key: "nav.storageRules", icon: "⌂" }],
   },
   {
     key: "nav.group.system",
     items: [
-      { href: "/console/dev/barcodes", key: "nav.barcodes", icon: "▮" },
-      { href: "/console/settings", key: "nav.settings", icon: "⚙" },
+      { href: "/admin/dev/barcodes", key: "nav.barcodes", icon: "▮" },
+      { href: "/admin/settings", key: "nav.settings", icon: "⚙" },
     ],
   },
 ];
@@ -81,13 +80,13 @@ function Sidebar() {
   const { t } = useT();
   const all = NAV.flatMap((g) => g.items.map((i) => i.href));
   // Longest matching href wins. QC ASN under QC; putaway ASN under warehouse scan.
-  const activeHref = pathname.startsWith("/console/inbound/asn") || pathname.startsWith("/console/inbound/qc")
-    ? "/console/inbound/qc"
-    : pathname.startsWith("/console/putaway")
-      ? "/console/putaway"
+  const activeHref = pathname.startsWith("/admin/inbound/asn") || pathname.startsWith("/admin/inbound/qc")
+    ? "/admin/inbound/qc"
+    : pathname.startsWith("/admin/putaway")
+      ? "/admin/putaway"
       : (all
-          .filter((h) => pathname === h || (h !== "/console" && pathname.startsWith(`${h}/`)))
-          .sort((a, b) => b.length - a.length)[0] ?? "/console");
+          .filter((h) => pathname === h || (h !== "/admin" && pathname.startsWith(`${h}/`)))
+          .sort((a, b) => b.length - a.length)[0] ?? "/admin");
   return (
     <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-6">
       {NAV.map((g, gi) => (
@@ -128,7 +127,7 @@ function Sidebar() {
 
 function Topbar() {
   const router = useRouter();
-  const { t, tr } = useT();
+  const { tr } = useT();
   const queued = useWms((s) => s.data.outbox.filter((o) => o.status !== "sent").length);
 
   const onScan = (raw: string) => {
@@ -152,20 +151,13 @@ function Topbar() {
         />
       </div>
       <Link
-        href="/console/integrations/outbox"
+        href="/admin/integrations/outbox"
         className="text-sm text-gold-deep underline underline-offset-2"
         aria-label={tr("สถานะการส่งไปแพลตฟอร์ม", "Platform outbox status")}
       >
         ⇪ {queued > 0 ? tr(`ค้าง ${queued}`, `${queued} pending`) : tr("ซิงก์ครบ", "All synced")}
       </Link>
       <SoundToggle />
-      <LanguageSwitcher />
-      <Link
-        href="/pda"
-        className="inline-flex min-h-11 items-center rounded-control bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"
-      >
-        📟 {t("mode.pda")}
-      </Link>
       <ProfileMenu variant="console" />
     </header>
   );

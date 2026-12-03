@@ -71,78 +71,92 @@ export function PutawayFlow({ taskId, pda = false }: { taskId: string; pda?: boo
     confirmBin && sku && task ? binFill(data, confirmBin, sku, task.qty) : null;
 
   if (!task || !sku) return null;
-  const dark = pda;
+  const dark = false; // PDA uses the light theme (see .pda-light)
   const chosen = bins.find((b) => b.id === task.chosenBinId);
   const sectionGap = pda ? "space-y-2" : "space-y-4";
   const cardPad = pda ? "!p-3" : "";
   const asnId = asnIdForTask(data, task);
-  const muted = dark ? "text-silver-metal" : "text-muted";
 
   const confirmPick = (bin: Bin) => {
     actions.putawayBin({ taskId, raw: bin.barcode });
     setConfirmBinId(null);
   };
 
+  const productCard = (
+    <Card dark={dark} className={cardPad}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-lg font-bold leading-snug text-ink">{skuLabel(sku, lang)}</div>
+          <div className="mt-0.5 font-mono text-sm text-ink">{task.lotNo}</div>
+        </div>
+        <Badge tone="accent">×{task.qty}</Badge>
+      </div>
+    </Card>
+  );
+
+  const poCard =
+    asnId && !finished ? (
+      <Card dark={dark} className={cardPad}>
+        <PoChecklistPanel asnId={asnId} highlightSkuId={sku.id} />
+      </Card>
+    ) : null;
+
+  const binsCard = !finished ? (
+    <Card dark={dark} className={cardPad}>
+      <PutawayMapGuide
+        data={data}
+        task={task}
+        sku={sku}
+        onPickBin={(binId) => {
+          const b = bins.find((y) => y.id === binId);
+          if (!b) return;
+          const fill = binFill(data, b, sku, task.qty);
+          if (!fill.fits) return;
+          setConfirmBinId(b.id);
+        }}
+      />
+      {task.suggestions.length > 0 &&
+      task.suggestions.every((x) => {
+        const b = bins.find((y) => y.id === x.binId);
+        return !b || !binFill(data, b, sku, task.qty).fits;
+      }) ? (
+        <p role="status" className={`mt-3 text-sm font-semibold ${dark ? "text-gold" : "text-gold-deep"}`}>
+          {tr("ว่างไม่พอ — กดคำนวณใหม่", "No room — tap Re-suggest")}
+        </p>
+      ) : null}
+      <div className="mt-3">
+        <Button size="sm" variant="secondary" onDark={dark} onClick={() => actions.resuggest(taskId)}>
+          ↻ {tr("คำนวณใหม่", "Re-suggest")}
+        </Button>
+      </div>
+    </Card>
+  ) : null;
+
   return (
     <div className={sectionGap}>
-      <Card dark={dark} className={cardPad}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-lg font-bold leading-snug">{skuLabel(sku, lang)}</div>
-            <div className={`mt-0.5 font-mono text-sm ${muted}`}>{task.lotNo}</div>
-          </div>
-          <Badge tone="accent">×{task.qty}</Badge>
-        </div>
-      </Card>
-
       {finished ? (
-        <Card dark={dark} className={cardPad}>
-          {task.status === "completed" ? (
-            <div role="status" className="space-y-1">
-              <div className="font-semibold">✓ {tr("จัดเก็บเรียบร้อย", "Put away")}</div>
-              <PathBreadcrumb bin={chosen} large />
-            </div>
-          ) : (
-            <div>{tr("งานนี้ถูกยกเลิก", "This task was cancelled")}</div>
-          )}
-        </Card>
+        <>
+          {productCard}
+          <Card dark={dark} className={cardPad}>
+            {task.status === "completed" ? (
+              <div role="status" className="space-y-1">
+                <div className="font-semibold">✓ {tr("จัดเก็บเรียบร้อย", "Put away")}</div>
+                <PathBreadcrumb bin={chosen} large />
+              </div>
+            ) : (
+              <div>{tr("งานนี้ถูกยกเลิก", "This task was cancelled")}</div>
+            )}
+          </Card>
+        </>
       ) : (
         <>
-          {asnId ? (
-            <Card dark={dark} className={cardPad}>
-              <PoChecklistPanel asnId={asnId} highlightSkuId={sku.id} pda={pda} />
-            </Card>
-          ) : null}
-
-          <Card dark={dark} className={cardPad}>
-            <PutawayMapGuide
-              data={data}
-              task={task}
-              sku={sku}
-              pda={pda}
-              onPickBin={(binId) => {
-                const b = bins.find((y) => y.id === binId);
-                if (!b) return;
-                const fill = binFill(data, b, sku, task.qty);
-                if (!fill.fits) return;
-                setConfirmBinId(b.id);
-              }}
-            />
-            {task.suggestions.length > 0 &&
-            task.suggestions.every((x) => {
-              const b = bins.find((y) => y.id === x.binId);
-              return !b || !binFill(data, b, sku, task.qty).fits;
-            }) ? (
-              <p role="status" className={`mt-3 text-sm font-semibold ${dark ? "text-gold" : "text-gold-deep"}`}>
-                {tr("ว่างไม่พอ — กดคำนวณใหม่", "No room — tap Re-suggest")}
-              </p>
-            ) : null}
-            <div className="mt-3">
-              <Button size="sm" variant="secondary" onDark={dark} onClick={() => actions.resuggest(taskId)}>
-                ↻ {tr("คำนวณใหม่", "Re-suggest")}
-              </Button>
+          <div className={pda ? "grid gap-3 lg:grid-cols-2 lg:items-start" : sectionGap}>
+            <div className={sectionGap}>
+              {productCard}
+              {poCard}
             </div>
-          </Card>
+            {binsCard}
+          </div>
 
           <Dialog
             open={!!confirmBin}

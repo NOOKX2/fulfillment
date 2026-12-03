@@ -262,6 +262,21 @@ export function putawayScanBin(
   task.chosenBinId = bin.id;
   task.overrideReason = suggested ? undefined : reason;
   task.completedAt = ctx.now;
+
+  // No admin sign-off: close inbound automatically when every putaway task of the ASN is done.
+  for (const a of s.asns) {
+    if (!a.qcApproved || a.putawayApproved) continue;
+    const lots = s.receipts.filter((r) => r.asnId === a.id);
+    if (!lots.some((r) => r.skuId === task.skuId && r.lotNo === task.lotNo)) continue;
+    const tasks = s.putaway.filter(
+      (t) =>
+        t.status !== "cancelled" &&
+        lots.some((r) => r.skuId === t.skuId && r.lotNo === t.lotNo),
+    );
+    if (tasks.length > 0 && tasks.every((t) => t.status === "completed")) {
+      a.putawayApproved = true;
+    }
+  }
   retryAwaiting(s, ctx);
   return ok({ binId: bin.id });
 }

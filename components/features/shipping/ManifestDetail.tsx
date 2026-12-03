@@ -39,7 +39,7 @@ export function ManifestDetail({ manifestId }: { manifestId: string }) {
     return (
       <EmptyState>
         {tr("ไม่พบใบส่งมอบ", "Manifest not found")}{" "}
-        <Link className="underline" href="/console/shipping/manifests">
+        <Link className="underline" href="/admin/shipping/manifests">
           {tr("กลับ", "Back")}
         </Link>
       </EmptyState>
@@ -80,7 +80,7 @@ export function ManifestDetail({ manifestId }: { manifestId: string }) {
           actions={
             <>
               <StatusPill status={m.status} />
-              <Link href="/console/shipping/manifests" className="underline">
+              <Link href="/admin/shipping/manifests" className="underline">
                 {tr("← ทั้งหมด", "← All")}
               </Link>
             </>
@@ -229,7 +229,7 @@ export function ManifestDetail({ manifestId }: { manifestId: string }) {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => window.print()}>🖨 {tr("พิมพ์ใบส่งมอบ A4", "Print A4 manifest")}</Button>
-              <Link href="/console/integrations/outbox" className="inline-flex items-center underline">
+              <Link href="/admin/integrations/outbox" className="inline-flex items-center underline">
                 {tr("ดูการแจ้งสถานะกลับช่องทางขาย →", "See channel status pushes →")}
               </Link>
             </div>

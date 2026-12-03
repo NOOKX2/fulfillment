@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Stepper } from "@/components/ui/Stepper";
 import { fmtDate } from "@/components/features/inbound/qcCells";
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { skuLabel } from "@/lib/domain/format";
 import type { QcCheckKey, ReceiptLine } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
@@ -38,6 +39,7 @@ export function QcDialog({
   const pass = inspect - hold - quarantine;
   const bad = hold + quarantine > 0;
   const valid = !!receipt && inspect > 0 && pass >= 0 && (!bad || !!reason);
+  const sku = receipt ? data.skus.find((k) => k.id === receipt.skuId) : undefined;
 
   const submit = () => {
     if (!receipt) return;
@@ -57,7 +59,7 @@ export function QcDialog({
     <Dialog
       open={!!receipt}
       onClose={onClose}
-      title={receipt ? `QC · ${skuLabel(data.skus.find((k) => k.id === receipt.skuId), lang)}` : ""}
+      title={receipt ? `QC · ${skuLabel(sku, lang)}` : ""}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -71,17 +73,20 @@ export function QcDialog({
     >
       {receipt ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted">
-            {tr("ล็อต", "Lot")} {receipt.lotNo}
-            {receipt.expiryDate ? (
-              <>
-                <span className="mx-1.5">·</span>
-                {fmtDate(receipt.expiryDate)}
-              </>
-            ) : null}
-            <span className="mx-1.5">·</span>
-            {remaining} {tr("ชิ้น", "pcs")}
-          </p>
+          <div className="flex items-center gap-3">
+            <SkuThumb sku={sku} size={64} />
+            <p className="text-sm text-muted">
+              {tr("ล็อต", "Lot")} {receipt.lotNo}
+              {receipt.expiryDate ? (
+                <>
+                  <span className="mx-1.5">·</span>
+                  {fmtDate(receipt.expiryDate)}
+                </>
+              ) : null}
+              <span className="mx-1.5">·</span>
+              {remaining} {tr("ชิ้น", "pcs")}
+            </p>
+          </div>
           <fieldset>
             <legend className="mb-1 text-sm font-semibold">{tr("เช็กลิสต์", "Checklist")}</legend>
             {CHECKS.map((c) => (

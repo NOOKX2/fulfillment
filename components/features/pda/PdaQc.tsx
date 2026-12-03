@@ -13,25 +13,30 @@ export function PdaQc() {
   const router = useRouter();
   const asnFilter = useSearchParams().get("asn");
 
-  const openAsns = useMemo(
+  const queueAsns = useMemo(
     () =>
       data.asns
-        .filter((a) => !a.qcApproved)
         .filter((a) => !asnFilter || a.id === asnFilter)
-        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+        .sort((a, b) => {
+          // Open QC first, then newest within each group
+          if (!!a.qcApproved !== !!b.qcApproved) return a.qcApproved ? 1 : -1;
+          return a.createdAt < b.createdAt ? 1 : -1;
+        }),
     [data.asns, asnFilter],
   );
 
   const filterAsn = asnFilter ? data.asns.find((a) => a.id === asnFilter) : undefined;
-  const activeAsn = filterAsn && !filterAsn.qcApproved ? filterAsn : undefined;
+  // Keep detail open after approval so the operator sees the done state
+  const activeAsn = filterAsn;
 
   const openAsn = (id: string) => {
-    actions.stageAsnForQc(id);
-    router.push(`/pda/qc?asn=${id}`);
+    const asn = data.asns.find((a) => a.id === id);
+    if (!asn?.qcApproved) actions.stageAsnForQc(id);
+    router.push(`/staff/qc?asn=${id}`);
   };
 
   if (!activeAsn) {
-    return <QcAsnPicker asns={openAsns} notFound={!!asnFilter && !filterAsn} onOpen={openAsn} />;
+    return <QcAsnPicker asns={queueAsns} notFound={!!asnFilter && !filterAsn} onOpen={openAsn} />;
   }
   return <QcAsnDetail asn={activeAsn} onStart={openAsn} />;
 }

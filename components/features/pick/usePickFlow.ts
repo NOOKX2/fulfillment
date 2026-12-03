@@ -130,6 +130,6 @@ export function usePickFlow(waveId: string, pda: boolean) {
     clearHandoff: () => setHandoff(null),
     onScan,
     confirmOrder,
-    packListHref: pda ? "/pda/shipping" : "/console/pack/bench",
+    packListHref: pda ? "/staff/shipping" : "/admin/pack/bench",
   };
 }

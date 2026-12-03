@@ -21,7 +21,7 @@ export function WaveInactiveCard({
   packListHref: string;
 }) {
   const { tr } = useT();
-  const dark = pda;
+  const dark = false; // PDA uses the light theme (see .pda-light)
   const muted = dark ? "text-silver-metal" : "text-muted";
   const state = wave.status;
   const finished = state === "picked" || state === "closed";

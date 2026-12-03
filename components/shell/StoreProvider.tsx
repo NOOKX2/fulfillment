@@ -14,8 +14,6 @@ import { OutboxRunner } from "./OutboxRunner";
  * `useHydrated()` gates every data view behind a skeleton.
  */
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const lang = useWms((s) => s.data.settings.lang);
-
   useEffect(() => {
     let cancelled = false;
     const removeFlush = installFlushHandlers();
@@ -27,10 +25,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORE_KEY) return;
       void useWms.persist.rehydrate();
-      const l = useWms.getState().data.settings.lang;
       useUi.getState().notify({
         kind: "info",
-        text: l === "th" ? "ข้อมูลถูกแก้ไขจากแท็บอื่น" : "Data was changed in another tab",
+        text: "ข้อมูลถูกแก้ไขจากแท็บอื่น",
       });
     };
     window.addEventListener("storage", onStorage);
@@ -42,8 +39,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    document.documentElement.lang = "th";
+  }, []);
 
   return (
     <>

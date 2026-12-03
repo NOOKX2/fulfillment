@@ -19,11 +19,11 @@ export function PickFlow({ waveId, pda = false }: { waveId: string; pda?: boolea
   const { wave, task, sku, bin } = f;
 
   if (!wave) return <p>{tr("ไม่พบรอบหยิบ", "Wave not found")}</p>;
-  const dark = pda;
+  const dark = false; // PDA uses the light theme (see .pda-light)
   const active = wave.status === "released" || wave.status === "picking";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PickHeader
         wave={wave}
         pda={pda}

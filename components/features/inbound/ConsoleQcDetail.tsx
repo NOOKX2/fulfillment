@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@/components/ui/Button";
 import { Card, CardTitle, PageHeader } from "@/components/ui/Card";
-import { asnTotals, pendingQcLots } from "@/lib/domain/inboundStage";
+import { asnTotals } from "@/lib/domain/inboundStage";
 import { skuLabel } from "@/lib/domain/format";
 import { useT } from "@/lib/i18n/useT";
-import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
 import { fmtDate, ProductCell, QcProgress, QcResult, QcStatusBadge } from "./qcCells";
 
@@ -22,7 +20,7 @@ export function ConsoleQcDetail({ asnId }: { asnId: string }) {
     return (
       <div>
         <p className="mb-3">{tr("ไม่พบ ASN", "ASN not found")}</p>
-        <Link href="/console/inbound/qc" className="text-gold-deep underline underline-offset-2">
+        <Link href="/admin/inbound/qc" className="text-gold-deep underline underline-offset-2">
           ← {tr("กลับคิว QC", "Back to QC queue")}
         </Link>
       </div>
@@ -32,8 +30,6 @@ export function ConsoleQcDetail({ asnId }: { asnId: string }) {
   const po = data.pos.find((p) => p.id === asn.poId);
   const supplier = data.suppliers.find((s) => s.id === asn.supplierId);
   const receipts = data.receipts.filter((r) => r.asnId === asn.id && r.qty > 0);
-  const pending = pendingQcLots(asn, data).length;
-  const ready = receipts.length > 0 && pending === 0 && !asn.qcApproved;
   const { exp } = asnTotals(asn);
   const poLines =
     po?.lines ?? asn.lines.map((ln) => ({ skuId: ln.skuId, qty: ln.expectedQty }));
@@ -49,29 +45,20 @@ export function ConsoleQcDetail({ asnId }: { asnId: string }) {
           <div className="flex flex-wrap gap-2">
             {asn.qcApproved ? (
               <Link
-                href="/console/putaway"
+                href="/admin/putaway"
                 className={`${navBtn} bg-success text-white hover:brightness-95`}
               >
                 {tr("ไปสแกนเข้าคลัง →", "Scan into warehouse →")}
               </Link>
-            ) : ready ? (
-              <Button onClick={() => actions.approveQc(asn.id)}>
-                ✓ {tr("อนุมัติผล QC", "Approve QC")}
-              </Button>
             ) : (
-              <Button
-                disabled
-                title={tr(
-                  receipts.length === 0
-                    ? "รอตรวจที่ PDA ตามใบ PO ก่อน"
-                    : "รอตรวจครบทุกล็อตก่อน",
-                  receipts.length === 0
-                    ? "Inspect on PDA against the PO first"
-                    : "Inspect every lot first",
-                )}
+              <span
+                className={`${navBtn} cursor-default border border-dashed border-ink/30 bg-silver text-muted`}
+                title={tr("ระบบอนุมัติอัตโนมัติเมื่อ PDA ตรวจครบ", "Auto-approved once PDA finishes QC")}
               >
-                ✓ {tr("อนุมัติผล QC", "Approve QC")}
-              </Button>
+                {receipts.length === 0
+                  ? tr("รอตรวจที่ PDA", "Awaiting PDA QC")
+                  : tr("รอตรวจครบทุกล็อต", "Awaiting remaining lots")}
+              </span>
             )}
           </div>
         }
@@ -79,7 +66,7 @@ export function ConsoleQcDetail({ asnId }: { asnId: string }) {
 
       <nav aria-label={tr("นำทาง", "Navigation")}>
         <Link
-          href="/console/inbound/qc"
+          href="/admin/inbound/qc"
           className={`${navBtn} border border-ink text-ink hover:bg-silver`}
         >
           <span aria-hidden>←</span> {tr("กลับคิว QC", "Back to QC queue")}

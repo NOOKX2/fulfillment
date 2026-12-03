@@ -23,7 +23,7 @@ export function ReturnsList() {
 
   const intake = (raw: string) => {
     const res = actions.returnIntake({ raw });
-    if (res.ok) router.push(`/console/returns/${res.data.returnId}`);
+    if (res.ok) router.push(`/admin/returns/${res.data.returnId}`);
   };
 
   const chips: SimChip[] = [
@@ -43,7 +43,7 @@ export function ReturnsList() {
       key: "rma",
       header: "RMA",
       cell: (r) => (
-        <Link className="font-mono font-semibold underline" href={`/console/returns/${r.id}`}>
+        <Link className="font-mono font-semibold underline" href={`/admin/returns/${r.id}`}>
           {r.rmaNo}
         </Link>
       ),
@@ -81,7 +81,7 @@ export function ReturnsList() {
             variant="secondary"
             onClick={() => {
               const res = actions.demoReturn();
-              if (res.ok) router.push(`/console/returns/${res.data.returnId}`);
+              if (res.ok) router.push(`/admin/returns/${res.data.returnId}`);
             }}
           >
             + {tr("สร้างรายการคืนจำลอง", "Create demo return")}

@@ -85,7 +85,7 @@ export function ProfileMenu({ variant = "console", onDark = false }: { variant?:
             <>
               <Link
                 role="menuitem"
-                href="/console/products"
+                href="/admin/products"
                 className="flex min-h-10 items-center rounded-control px-2 text-sm font-medium hover:bg-silver"
                 onClick={() => setOpen(false)}
               >
@@ -93,23 +93,14 @@ export function ProfileMenu({ variant = "console", onDark = false }: { variant?:
               </Link>
               <Link
                 role="menuitem"
-                href="/console/settings"
+                href="/admin/settings"
                 className="flex min-h-10 items-center rounded-control px-2 text-sm font-medium hover:bg-silver"
                 onClick={() => setOpen(false)}
               >
                 ⚙ {t("nav.settings")}
               </Link>
             </>
-          ) : (
-            <Link
-              role="menuitem"
-              href="/console"
-              className="flex min-h-10 items-center rounded-control px-2 text-sm font-medium hover:bg-silver"
-              onClick={() => setOpen(false)}
-            >
-              ← {t("mode.console")}
-            </Link>
-          )}
+          ) : null}
           {confirmReset ? (
             <div className="mt-2 space-y-2 rounded-control border border-silver-metal p-2 text-sm">
               <p>{t("common.resetDemoConfirm")}</p>

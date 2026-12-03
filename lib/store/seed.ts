@@ -125,6 +125,8 @@ interface ModelSpec {
   brand: ID;
   category: ID;
   expiry?: number; // min shelf life days when the SKU tracks lot + expiry
+  /** Path under /public for the product photo. */
+  imageUrl: string;
 }
 
 const BRANDS: Brand[] = [
@@ -148,20 +150,20 @@ const STORAGE_POLICIES: StoragePolicy[] = [
 
 /** Bonback / Happy Trend catalog — beverages arrive in lots with expiry. */
 const MODELS: ModelSpec[] = [
-  { model: "BB-ORG-42-6P", nameTh: "บอนแบค ออริจินัล 42 มล. (6 ขวด)", nameEn: "Bonback Original 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 900, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
-  { model: "BB-ORG-75-6P", nameTh: "บอนแบค ออริจินัล 75 มล. (6 ขวด)", nameEn: "Bonback Original 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1400, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
-  { model: "BB-ORG-200-3P", nameTh: "บอนแบค ออริจินัล 200 มล. (3 ขวด)", nameEn: "Bonback Original 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180 },
-  { model: "BB-COL-42-6P", nameTh: "บอนแบค คอลลาเจน 42 มล. (6 ขวด)", nameEn: "Bonback Collagen 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 920, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
-  { model: "BB-COL-200-3P", nameTh: "บอนแบค คอลลาเจน 200 มล. (3 ขวด)", nameEn: "Bonback Collagen 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1850, sizeClass: "L", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
-  { model: "BB-COL-200-6P", nameTh: "บอนแบค คอลลาเจน 200 มล. (6 ขวด)", nameEn: "Bonback Collagen 200 ml (6-pack)", variants: [{}], dims: { l: 28, w: 20, h: 16 }, weightG: 3600, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
-  { model: "BB-COL-250-3P", nameTh: "บอนแบค คอลลาเจน 250 มล. (3 ขวด)", nameEn: "Bonback Collagen 250 ml (3-pack)", variants: [{}], dims: { l: 24, w: 16, h: 15 }, weightG: 2100, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180 },
-  { model: "BB-GIN-42-6P", nameTh: "บอนแบค โสม 42 มล. (6 ขวด)", nameEn: "Bonback Ginseng 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 910, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
-  { model: "BB-GIN-42-12P", nameTh: "บอนแบค โสม 42 มล. (12 ขวด)", nameEn: "Bonback Ginseng 42 ml (12-pack)", variants: [{}], dims: { l: 28, w: 18, h: 12 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
-  { model: "BB-GIN-75-6P", nameTh: "บอนแบค โสม 75 มล. (6 ขวด)", nameEn: "Bonback Ginseng 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1450, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180 },
+  { model: "BB-ORG-42-6P", nameTh: "บอนแบค ออริจินัล 42 มล. (6 ขวด)", nameEn: "Bonback Original 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 900, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180, imageUrl: "/products/bb-org-42.jpg" },
+  { model: "BB-ORG-75-6P", nameTh: "บอนแบค ออริจินัล 75 มล. (6 ขวด)", nameEn: "Bonback Original 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1400, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180, imageUrl: "/products/bb-org-75.jpg" },
+  { model: "BB-ORG-200-3P", nameTh: "บอนแบค ออริจินัล 200 มล. (3 ขวด)", nameEn: "Bonback Original 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-original", expiry: 180, imageUrl: "/products/bb-org-200.jpg" },
+  { model: "BB-COL-42-6P", nameTh: "บอนแบค คอลลาเจน 42 มล. (6 ขวด)", nameEn: "Bonback Collagen 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 920, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180, imageUrl: "/products/bb-col-42.jpg" },
+  { model: "BB-COL-200-3P", nameTh: "บอนแบค คอลลาเจน 200 มล. (3 ขวด)", nameEn: "Bonback Collagen 200 ml (3-pack)", variants: [{}], dims: { l: 22, w: 16, h: 14 }, weightG: 1850, sizeClass: "L", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180, imageUrl: "/products/bb-col-200.jpg" },
+  { model: "BB-COL-200-6P", nameTh: "บอนแบค คอลลาเจน 200 มล. (6 ขวด)", nameEn: "Bonback Collagen 200 ml (6-pack)", variants: [{}], dims: { l: 28, w: 20, h: 16 }, weightG: 3600, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180, imageUrl: "/products/bb-col-200-6pack.jpg" },
+  { model: "BB-COL-250-3P", nameTh: "บอนแบค คอลลาเจน 250 มล. (3 ขวด)", nameEn: "Bonback Collagen 250 ml (3-pack)", variants: [{}], dims: { l: 24, w: 16, h: 15 }, weightG: 2100, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-collagen", expiry: 180, imageUrl: "/products/bb-col-250.jpg" },
+  { model: "BB-GIN-42-6P", nameTh: "บอนแบค โสม 42 มล. (6 ขวด)", nameEn: "Bonback Ginseng 42 ml (6-pack)", variants: [{}], dims: { l: 18, w: 12, h: 10 }, weightG: 910, sizeClass: "M", packClass: "box", velocity: "A", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180, imageUrl: "/products/bb-gin-42.jpg" },
+  { model: "BB-GIN-42-12P", nameTh: "บอนแบค โสม 42 มล. (12 ขวด)", nameEn: "Bonback Ginseng 42 ml (12-pack)", variants: [{}], dims: { l: 28, w: 18, h: 12 }, weightG: 1800, sizeClass: "L", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180, imageUrl: "/products/bb-gin-42-12.jpg" },
+  { model: "BB-GIN-75-6P", nameTh: "บอนแบค โสม 75 มล. (6 ขวด)", nameEn: "Bonback Ginseng 75 ml (6-pack)", variants: [{}], dims: { l: 20, w: 14, h: 12 }, weightG: 1450, sizeClass: "M", packClass: "box", velocity: "B", supplier: "sup-1", brand: "brand-bonback", category: "cat-bb-ginseng", expiry: 180, imageUrl: "/products/bb-gin-75.jpg" },
   // Happy Trend retail packs are 20 sachets (often sold as 5-pack sets on PO).
-  { model: "HT-CF-ORIG-20S", nameTh: "กาแฟ Happy Trend สูตรดั้งเดิม (20 ซอง)", nameEn: "Happy Trend Coffee Original (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 420, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
-  { model: "HT-CF-LATTE-20S", nameTh: "กาแฟ Happy Trend ลาเต้ (20 ซอง)", nameEn: "Happy Trend Latte (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
-  { model: "HT-CF-MOCHA-20S", nameTh: "กาแฟ Happy Trend มอคค่า (20 ซอง)", nameEn: "Happy Trend Mocha (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180 },
+  { model: "HT-CF-ORIG-20S", nameTh: "กาแฟ Happy Trend สูตรดั้งเดิม (20 ซอง)", nameEn: "Happy Trend Coffee Original (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 420, sizeClass: "S", packClass: "envelope", velocity: "A", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180, imageUrl: "/products/ht-orig.jpg" },
+  { model: "HT-CF-LATTE-20S", nameTh: "กาแฟ Happy Trend ลาเต้ (20 ซอง)", nameEn: "Happy Trend Latte (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "B", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180, imageUrl: "/products/ht-latte.jpg" },
+  { model: "HT-CF-MOCHA-20S", nameTh: "กาแฟ Happy Trend มอคค่า (20 ซอง)", nameEn: "Happy Trend Mocha (20 sachets)", variants: [{}], dims: { l: 18, w: 12, h: 8 }, weightG: 430, sizeClass: "S", packClass: "envelope", velocity: "C", supplier: "sup-2", brand: "brand-happytrend", category: "cat-ht-coffee", expiry: 180, imageUrl: "/products/ht-mocha.jpg" },
 ];
 
 function buildSkus(s: AppState): void {
@@ -199,6 +201,7 @@ function buildSkus(s: AppState): void {
         minQty: m.velocity === "A" ? 10 : m.velocity === "B" ? 5 : 2,
         maxQty: m.velocity === "A" ? 120 : m.velocity === "B" ? 60 : 30,
         active: true,
+        imageUrl: m.imageUrl,
       });
     }
   }

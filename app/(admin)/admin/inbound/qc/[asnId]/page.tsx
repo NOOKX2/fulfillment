@@ -7,5 +7,5 @@ export default async function ConsoleQcDetailRedirect({
   params: Promise<{ asnId: string }>;
 }) {
   const { asnId } = await params;
-  redirect(`/console/inbound/asn/${asnId}`);
+  redirect(`/admin/inbound/asn/${asnId}`);
 }

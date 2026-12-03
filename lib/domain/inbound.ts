@@ -415,6 +415,17 @@ export function submitQc(
   receipt.qcDone += total;
   receipt.qcStatus = receipt.qcDone >= receipt.qty ? "done" : "in_progress";
 
+  // No admin sign-off: QC is auto-approved once the ASN is fully received and inspected.
+  const asn = s.asns.find((a) => a.id === receipt.asnId);
+  if (asn && !asn.qcApproved) {
+    const lots = s.receipts.filter((r) => r.asnId === asn.id && r.qty > 0);
+    const allInspected = lots.length > 0 && lots.every((r) => r.qcDone >= r.qty);
+    const allReceived = asn.lines
+      .filter((l) => l.expectedQty > 0)
+      .every((l) => l.receivedQty >= l.expectedQty);
+    if (allInspected && allReceived) asn.qcApproved = true;
+  }
+
   s.qc.push({
     id: nextId(s, "qc"),
     receiptLineId: receipt.id,

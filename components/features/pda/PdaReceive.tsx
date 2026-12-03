@@ -19,14 +19,14 @@ export function PdaReceive({ asnId }: { asnId: string }) {
         )}
       </p>
       <Link
-        href={`/pda/qc?asn=${asn.id}`}
+        href={`/staff/qc?asn=${asn.id}`}
         className="flex min-h-14 items-center justify-center rounded-control bg-gold text-base font-semibold text-ink"
       >
         {tr("เปิด QC ตาม PO →", "Open PO QC →")}
       </Link>
       {asn.qcApproved ? (
         <Link
-          href="/pda/putaway"
+          href="/staff/putaway"
           className="flex min-h-14 items-center justify-center rounded-control border border-gold text-base font-semibold text-gold"
         >
           {tr("สแกนเข้าคลัง →", "Warehouse scan →")}

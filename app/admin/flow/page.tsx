@@ -31,22 +31,22 @@ const STEPS: Step[] = [
     summary: "สแกน ASN → ตรวจคุณภาพ (QC) → ยืนยันรับเข้า",
     minutes: "~1 นาที",
     menu: "Sidebar › รับสินค้า, ตรวจคุณภาพ",
-    url: "/console/inbound",
+    url: "/admin/inbound",
     actions: [
-      "เปิด /console/inbound แล้วเลือกแถว ASN ที่สถานะ “รอรับ” หรือ “กำลังรับ” เพื่อเข้าหน้ารายละเอียด ASN",
+      "เปิด /admin/inbound แล้วเลือกแถว ASN ที่สถานะ “รอรับ” หรือ “กำลังรับ” เพื่อเข้าหน้ารายละเอียด ASN",
       "ในกล่อง “สแกนรับสินค้า” กดแถบ “ตัวจำลองการสแกน (เดโม)” แล้วแตะชิปสินค้าเพื่อจำลองการสแกนบาร์โค้ด (หรือพิมพ์บาร์โค้ดแล้วกด Enter) ทำซ้ำจนครบจำนวน",
       "สินค้าที่ต้องระบุล็อต/วันหมดอายุ ให้กรอกแล้วกด “บันทึกและรับ”",
-      "ไปที่ /pda/qc (เครื่อง PDA) กดปุ่ม “ตรวจ QC” ที่การ์ดสินค้า แล้วกด “บันทึกผล QC”",
+      "ไปที่ /staff/qc (โหมด Staff) กดปุ่ม “ตรวจ QC” ที่การ์ดสินค้า แล้วกด “บันทึกผล QC”",
       "กลับมาที่หน้า ASN แล้วกด “ปิด ASN” (ถ้ามีส่วนต่างให้กด “รับทราบและปิด”)",
     ],
     result:
       "สต็อกที่รับเข้าจะอยู่สถานะ “รอ QC” ก่อน (ยังขายไม่ได้) เมื่อบันทึกผล QC ชิ้นที่ผ่านจะเป็น “พร้อมขาย” ชิ้นที่ไม่ผ่านไปโซนกักกัน และ ASN เปลี่ยนเป็นปิดแล้ว",
     effect:
-      "ระบบสร้างงานจัดเก็บ (Putaway task) ให้อัตโนมัติ และตัวเลขใน /console/inventory เปลี่ยนจาก “รอ QC” เป็น “ขายได้” — สเต็ป 2 จะเห็นงานรอจัดเก็บ",
+      "ระบบสร้างงานจัดเก็บ (Putaway task) ให้อัตโนมัติ และตัวเลขใน /admin/inventory เปลี่ยนจาก “รอ QC” เป็น “ขายได้” — สเต็ป 2 จะเห็นงานรอจัดเก็บ",
     links: [
-      { href: "/console/inbound", label: "ไปหน้ารับสินค้า", primary: true },
-      { href: "/pda/qc", label: "คิวตรวจ QC (PDA)" },
-      { href: "/console/inbound/discrepancies", label: "รายการส่วนต่าง" },
+      { href: "/admin/inbound", label: "ไปหน้ารับสินค้า", primary: true },
+      { href: "/staff/qc", label: "คิวตรวจ QC (Staff)" },
+      { href: "/admin/inbound/discrepancies", label: "รายการส่วนต่าง" },
     ],
   },
   {
@@ -56,19 +56,19 @@ const STEPS: Step[] = [
     summary: "ดูผัง Bin → ย้ายของเข้าช่องจัดเก็บ",
     minutes: "~1 นาที",
     menu: "Sidebar › ผังตำแหน่งจัดเก็บ, จัดเก็บเข้าตำแหน่ง",
-    url: "/console/putaway",
+    url: "/admin/putaway",
     actions: [
-      "เปิด /console/locations เพื่อดูผัง Bin (โซน/ชั้น/ช่อง และความจุที่ใช้อยู่)",
-      "เปิด /console/putaway เพื่อดูคิวงานค้าง (หน้านี้เป็นกระดานคุม ไม่ต้องอนุมัติซ้ำหลังจัดเก็บ)",
-      "กด “เปิดบน PDA” แล้วที่ /pda/putaway เลือกงาน → แตะช่องที่แนะนำเพื่อเข้าคลัง",
-      "ถ้าช่องแนะนำไม่พอ บน console จะมีปุ่ม “แก้เคส” หรือใช้ “คำนวณใหม่” บน PDA",
+      "เปิด /admin/locations เพื่อดูผัง Bin (โซน/ชั้น/ช่อง และความจุที่ใช้อยู่)",
+      "เปิด /admin/putaway เพื่อดูคิวงานค้าง (หน้านี้เป็นกระดานคุม ไม่ต้องอนุมัติซ้ำหลังจัดเก็บ)",
+      "กด “เปิดบน Staff” แล้วที่ /staff/putaway เลือกงาน → แตะช่องที่แนะนำเพื่อเข้าคลัง",
+      "ถ้าช่องแนะนำไม่พอ บน Admin จะมีปุ่ม “แก้เคส” หรือใช้ “คำนวณใหม่” บน Staff",
     ],
     result: "งานจัดเก็บเปลี่ยนเป็น “เสร็จสิ้น” สต็อกย้ายเข้า Bin ที่เลือก และบันทึกใน ledger พร้อมเหตุผล (ถ้ามี)",
     effect:
-      "สินค้าอยู่ใน Bin ที่หยิบได้จริงแล้ว จึงนับเป็นยอด ATP ในสเต็ป 3 และเป็นต้นทางของรายการหยิบในสเต็ป 4 — ดูผลที่ /console/locations",
+      "สินค้าอยู่ใน Bin ที่หยิบได้จริงแล้ว จึงนับเป็นยอด ATP ในสเต็ป 3 และเป็นต้นทางของรายการหยิบในสเต็ป 4 — ดูผลที่ /admin/locations",
     links: [
-      { href: "/console/locations", label: "ผังตำแหน่งจัดเก็บ" },
-      { href: "/console/putaway", label: "ไปหน้าจัดเก็บ", primary: true },
+      { href: "/admin/locations", label: "ผังตำแหน่งจัดเก็บ" },
+      { href: "/admin/putaway", label: "ไปหน้าจัดเก็บ", primary: true },
     ],
   },
   {
@@ -78,10 +78,10 @@ const STEPS: Step[] = [
     summary: "เช็กยอดขายได้ (ATP) → จองสินค้า",
     minutes: "~1 นาที",
     menu: "Sidebar › สต็อกคงคลัง, คำสั่งซื้อ",
-    url: "/console/orders",
+    url: "/admin/orders",
     actions: [
-      "เปิด /console/inventory ดูคอลัมน์ “ขายได้” และ “ล็อกไว้” ของสินค้า (ATP = ขายได้ − จัดสรร − จองอยู่)",
-      "เปิด /console/orders กด “ดึงออเดอร์ใหม่ 3 รายการ” เพื่อจำลองออเดอร์จาก Shopee / Lazada / TikTok",
+      "เปิด /admin/inventory ดูคอลัมน์ “ขายได้” และ “ล็อกไว้” ของสินค้า (ATP = ขายได้ − จัดสรร − จองอยู่)",
+      "เปิด /admin/orders กด “ดึงออเดอร์ใหม่ 3 รายการ” เพื่อจำลองออเดอร์จาก Shopee / Lazada / TikTok",
       "ออเดอร์สถานะ “รอชำระ” กด “รับชำระ” — ระบบจองสต็อกทั้งออเดอร์ในครั้งเดียว (ไม่ครบ = ไม่จองบางส่วน)",
       "ถ้าของไม่พอ ออเดอร์จะเป็น “รอสต็อก” เมื่อมีของเข้าแล้วกด “ลองใหม่”",
       "ออเดอร์ที่จองแล้ว กด “จัดสรรล็อต” (เลือกล็อตแบบ FEFO สำหรับสินค้ามีวันหมดอายุ ไม่งั้น FIFO)",
@@ -89,8 +89,8 @@ const STEPS: Step[] = [
     result: "ออเดอร์เปลี่ยนเป็น “จองแล้ว” แล้วเป็น “จัดสรรแล้ว” ยอด ATP ของสินค้านั้นลดลงทันทีโดยไม่ขายเกินสต็อก",
     effect: "ออเดอร์ที่ “จัดสรรแล้ว” คือออเดอร์ที่พร้อมถูกรวมเป็นรอบหยิบ — ตัวเลข “ออเดอร์พร้อม” ในสเต็ป 4 มาจากตรงนี้",
     links: [
-      { href: "/console/inventory", label: "สต็อกคงคลัง (ATP)" },
-      { href: "/console/orders", label: "ไปหน้าคำสั่งซื้อ", primary: true },
+      { href: "/admin/inventory", label: "สต็อกคงคลัง (ATP)" },
+      { href: "/admin/orders", label: "ไปหน้าคำสั่งซื้อ", primary: true },
     ],
   },
   {
@@ -100,17 +100,17 @@ const STEPS: Step[] = [
     summary: "รวมออเดอร์ → สร้าง Wave หยิบ",
     minutes: "~1 นาที",
     menu: "Sidebar › รอบหยิบ",
-    url: "/console/waves",
+    url: "/admin/waves",
     actions: [
-      "เปิด /console/waves กดปุ่ม “สร้างและปล่อยรอบหยิบ” — ระบบแบ่งกลุ่มตามขนส่งและขนาดกล่อง/ซอง แล้วปล่อยให้หยิบได้ทันที (หรือเปิด /pda/pick ระบบจะจัดรอบให้อัตโนมัติจากออเดอร์ที่ล็อกสต็อกแล้ว)",
+      "เปิด /admin/waves กดปุ่ม “สร้างและปล่อยรอบหยิบ” — ระบบแบ่งกลุ่มตามขนส่งและขนาดกล่อง/ซอง แล้วปล่อยให้หยิบได้ทันที (หรือเปิด /staff/pick ระบบจะจัดรอบให้อัตโนมัติจากออเดอร์ที่ล็อกสต็อกแล้ว)",
       "กด “หยิบบนหน้านี้” แล้วสแกน “ช่อง” ก่อน จากนั้นสแกน “สินค้า” ตามลำดับเส้นทางหยิบ (ถ้าสแกนสินค้าก่อนจะถูกปฏิเสธ)",
-      "หยิบครบทุกจุดแล้วกด “ปิดรอบ” (หรือทำบนมือถือที่ /pda/pick)",
+      "หยิบครบทุกจุดแล้วกด “ปิดรอบ” (หรือทำบนมือถือที่ /staff/pick)",
     ],
     result: "ออเดอร์เปลี่ยนเป็น “อยู่ในรอบหยิบ” → “หยิบแล้ว” และของถูกใส่ตะกร้า (tote) แยกตามออเดอร์",
     effect: "ออเดอร์ที่ “หยิบแล้ว” จะปรากฏในคิวแพ็กของสเต็ป 5 พร้อมตะกร้าที่ต้องสแกน",
     links: [
-      { href: "/console/waves", label: "ไปหน้ารอบหยิบ", primary: true },
-      { href: "/pda/pick", label: "หยิบบนโหมด PDA" },
+      { href: "/admin/waves", label: "ไปหน้ารอบหยิบ", primary: true },
+      { href: "/staff/pick", label: "หยิบบนโหมด Staff" },
     ],
   },
   {
@@ -120,9 +120,9 @@ const STEPS: Step[] = [
     summary: "สแกนบาร์โค้ดลงกล่อง → พิมพ์ใบปะหน้า (AWB)",
     minutes: "~1 นาที",
     menu: "Sidebar › คิวแพ็ก, โต๊ะแพ็ก",
-    url: "/console/pack/bench",
+    url: "/admin/pack/bench",
     actions: [
-      "เปิด /console/pack ดูคิวออเดอร์ที่หยิบแล้ว แล้วเข้า /console/pack/bench",
+      "เปิด /admin/pack ดูคิวออเดอร์ที่หยิบแล้ว แล้วเข้า /admin/pack/bench",
       "สแกนตะกร้า (หรือออเดอร์) แล้วกด “เริ่มแพ็ก”",
       "สแกนสินค้าทีละชิ้นลงกล่อง — ถ้าสแกนผิด ไฟแดงจะค้างจน “เอาออกแล้ว – ปิดไฟแดง” (ผิดครบ 3 ครั้งต้องให้ “หัวหน้างานปลดล็อก”)",
       "เมื่อครบ ระบบเลือกขนาดกล่องให้ ตรวจแล้วออกใบปะหน้า จากนั้นกด “พิมพ์ใบปะหน้า” (ใบปะหน้า 100×150 มม. พร้อมบาร์โค้ด Code128)",
@@ -131,8 +131,8 @@ const STEPS: Step[] = [
     result: "ออเดอร์เป็น “แพ็กแล้ว” ได้เลขพัสดุ (tracking) และพัสดุสถานะ “พิมพ์ใบปะหน้าแล้ว” — ออกใบปะหน้าไม่ได้ถ้ายังสแกนไม่ตรง",
     effect: "พัสดุที่พิมพ์ใบปะหน้าแล้วจะอยู่ในรายการ “ยังไม่ได้จัดเรียง” ของหน้าจัดเรียงขนส่งในสเต็ป 6",
     links: [
-      { href: "/console/pack", label: "คิวแพ็ก" },
-      { href: "/console/pack/bench", label: "ไปโต๊ะแพ็ก", primary: true },
+      { href: "/admin/pack", label: "คิวแพ็ก" },
+      { href: "/admin/pack/bench", label: "ไปโต๊ะแพ็ก", primary: true },
     ],
   },
   {
@@ -142,38 +142,38 @@ const STEPS: Step[] = [
     summary: "รวมพัสดุขึ้นรถขนส่ง",
     minutes: "~1 นาที",
     menu: "Sidebar › จัดเรียงตามขนส่ง, ใบส่งมอบ, ส่งสถานะไปแพลตฟอร์ม",
-    url: "/console/shipping/staging",
+    url: "/admin/shipping/staging",
     actions: [
-      "เปิด /console/shipping/staging สแกนเลขพัสดุเพื่อวางลงเลนของขนส่ง (หรือกด “วางในเลน”) — ถ้าเลยเวลา cut-off ต้องใส่หมายเหตุก่อนยืนยัน",
+      "เปิด /admin/shipping/staging สแกนเลขพัสดุเพื่อวางลงเลนของขนส่ง (หรือกด “วางในเลน”) — ถ้าเลยเวลา cut-off ต้องใส่หมายเหตุก่อนยืนยัน",
       "ที่การ์ดของขนส่งกด “สร้างใบส่งมอบ” ระบบพาไปหน้าใบส่งมอบ",
       "สแกนพัสดุขึ้นรถทีละชิ้น (พัสดุหาย/เสียหายกดบันทึกเป็นข้อยกเว้น) แล้วกด “ปิดรายการสแกน”",
       "กรอกชื่อคนขับ ทะเบียนรถ ให้เซ็นในกรอบ แล้วกด “ยืนยันส่งมอบ” จากนั้นกด “พิมพ์ใบส่งมอบ A4” ได้",
-      "ดูผลที่ /console/integrations/outbox — ระบบแจ้ง “จัดส่งแล้ว” กลับช่องทางขาย (ล้มเหลวให้กด “ลองส่งใหม่”)",
+      "ดูผลที่ /admin/integrations/outbox — ระบบแจ้ง “จัดส่งแล้ว” กลับช่องทางขาย (ล้มเหลวให้กด “ลองส่งใหม่”)",
     ],
     result: "พัสดุและออเดอร์เป็น “ส่งมอบแล้ว” สต็อกถูกตัดออกจากคลังจริง (ledger ประเภท ship) และสร้างเหตุการณ์แจ้งแพลตฟอร์มต่อออเดอร์",
-    effect: "ออเดอร์ที่ส่งมอบแล้วเป็นต้นทางของ “คืนสินค้า” — ทดสอบต่อได้ที่ /console/returns (กด “สร้างรายการคืนจำลอง”)",
+    effect: "ออเดอร์ที่ส่งมอบแล้วเป็นต้นทางของ “คืนสินค้า” — ทดสอบต่อได้ที่ /admin/returns (กด “สร้างรายการคืนจำลอง”)",
     links: [
-      { href: "/console/shipping/staging", label: "ไปหน้าจัดเรียงขนส่ง", primary: true },
-      { href: "/console/shipping/manifests", label: "ใบส่งมอบ" },
-      { href: "/console/integrations/outbox", label: "Outbox แจ้งแพลตฟอร์ม" },
-      { href: "/console/returns", label: "คืนสินค้า (ต่อยอด)" },
+      { href: "/admin/shipping/staging", label: "ไปหน้าจัดเรียงขนส่ง", primary: true },
+      { href: "/admin/shipping/manifests", label: "ใบส่งมอบ" },
+      { href: "/admin/integrations/outbox", label: "Outbox แจ้งแพลตฟอร์ม" },
+      { href: "/admin/returns", label: "คืนสินค้า (ต่อยอด)" },
     ],
   },
 ];
 
 const URL_MAP: { menu: string; url: string; step: number }[] = [
-  { menu: "รับสินค้า", url: "/console/inbound", step: 1 },
-  { menu: "ตรวจคุณภาพ (PDA)", url: "/pda/qc", step: 1 },
-  { menu: "ผังตำแหน่งจัดเก็บ", url: "/console/locations", step: 2 },
-  { menu: "จัดเก็บเข้าตำแหน่ง", url: "/console/putaway", step: 2 },
-  { menu: "สต็อกคงคลัง", url: "/console/inventory", step: 3 },
-  { menu: "คำสั่งซื้อ", url: "/console/orders", step: 3 },
-  { menu: "รอบหยิบ", url: "/console/waves", step: 4 },
-  { menu: "คิวแพ็ก", url: "/console/pack", step: 5 },
-  { menu: "โต๊ะแพ็ก", url: "/console/pack/bench", step: 5 },
-  { menu: "จัดเรียงตามขนส่ง", url: "/console/shipping/staging", step: 6 },
-  { menu: "ใบส่งมอบ", url: "/console/shipping/manifests", step: 6 },
-  { menu: "ส่งสถานะไปแพลตฟอร์ม", url: "/console/integrations/outbox", step: 6 },
+  { menu: "รับสินค้า", url: "/admin/inbound", step: 1 },
+  { menu: "ตรวจคุณภาพ (Staff)", url: "/staff/qc", step: 1 },
+  { menu: "ผังตำแหน่งจัดเก็บ", url: "/admin/locations", step: 2 },
+  { menu: "จัดเก็บเข้าตำแหน่ง", url: "/admin/putaway", step: 2 },
+  { menu: "สต็อกคงคลัง", url: "/admin/inventory", step: 3 },
+  { menu: "คำสั่งซื้อ", url: "/admin/orders", step: 3 },
+  { menu: "รอบหยิบ", url: "/admin/waves", step: 4 },
+  { menu: "คิวแพ็ก", url: "/admin/pack", step: 5 },
+  { menu: "โต๊ะแพ็ก", url: "/admin/pack/bench", step: 5 },
+  { menu: "จัดเรียงตามขนส่ง", url: "/admin/shipping/staging", step: 6 },
+  { menu: "ใบส่งมอบ", url: "/admin/shipping/manifests", step: 6 },
+  { menu: "ส่งสถานะไปแพลตฟอร์ม", url: "/admin/integrations/outbox", step: 6 },
 ];
 
 const PREFIXES = [
@@ -197,7 +197,7 @@ export default function FlowPage() {
             ◆ Fulfillment WMS <span className="ml-2 text-sm font-normal text-silver-metal">Demo Flow</span>
           </div>
           <Link
-            href="/console"
+            href="/admin"
             className="rounded-md border border-white px-3 py-1.5 text-sm font-semibold hover:bg-white/10"
           >
             ← กลับสู่ Console
@@ -388,8 +388,8 @@ export default function FlowPage() {
               <ul className="list-disc space-y-1 pl-5">
                 <li>ช่องค้นหาด้านบนของ Console สแกนแล้วพาไปหน้าที่เกี่ยวข้องให้เอง</li>
                 <li>สลับภาษา ไทย / English ได้ที่แถบด้านบน</li>
-                <li>พิมพ์บาร์โค้ดทดสอบจริงได้ที่ /console/dev/barcodes</li>
-                <li>ทำบนมือถือ/เครื่อง PDA ได้ที่ /pda (รับ จัดเก็บ หยิบ คืนสินค้า)</li>
+                <li>พิมพ์บาร์โค้ดทดสอบจริงได้ที่ /admin/dev/barcodes</li>
+                <li>ทำบนมือถือ/โหมด Staff ได้ที่ /staff (รับ จัดเก็บ หยิบ คืนสินค้า)</li>
               </ul>
             </div>
           </div>

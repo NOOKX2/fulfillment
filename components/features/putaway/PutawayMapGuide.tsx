@@ -30,13 +30,11 @@ export function PutawayMapGuide({
   data,
   task,
   sku,
-  pda = false,
   onPickBin,
 }: {
   data: AppState;
   task: PutawayTask;
   sku: Sku;
-  pda?: boolean;
   onPickBin: (binId: string) => void;
 }) {
   const { tr } = useT();
@@ -69,7 +67,7 @@ export function PutawayMapGuide({
     });
   };
 
-  const muted = pda ? "text-silver-metal" : "text-muted";
+  const muted = "text-ink";
 
   return (
     <div className="space-y-3">
@@ -77,7 +75,7 @@ export function PutawayMapGuide({
         <h2 className="min-w-0 flex-1 text-base font-semibold">
           {tr("ตำแหน่งที่แนะนำ", "Suggested locations")}
         </h2>
-        <Button size="sm" variant="secondary" onDark={pda} onClick={print} className="shrink-0">
+        <Button size="sm" variant="secondary" onDark={false} onClick={print} className="shrink-0">
           ⎙ {tr("พิมพ์", "Print")}
         </Button>
       </div>
@@ -97,12 +95,8 @@ export function PutawayMapGuide({
                 }}
                 className={`w-full rounded-lg border-2 px-3 py-3 text-left transition ${
                   !r.fits
-                    ? pda
-                      ? "cursor-not-allowed border-danger/50 opacity-75"
-                      : "cursor-not-allowed border-danger/40 opacity-75"
-                    : pda
-                      ? "border-white bg-white/5 hover:border-gold hover:bg-white/10"
-                      : "border-silver-metal bg-white hover:border-gold hover:bg-silver/40"
+                    ? "cursor-not-allowed border-danger/40 opacity-75"
+                    : "border-silver-metal bg-white hover:border-gold hover:bg-silver/40"
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -116,7 +110,7 @@ export function PutawayMapGuide({
                   <div className="min-w-0 flex-1">
                     <div
                       className={`font-mono text-xl font-bold tracking-wide ${
-                        r.fits ? (pda ? "text-gold" : "text-gold-deep") : "text-danger"
+                        r.fits ? "text-gold-deep" : "text-danger"
                       }`}
                     >
                       {r.bin.path}

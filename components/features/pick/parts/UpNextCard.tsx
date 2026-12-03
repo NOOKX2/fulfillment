@@ -1,5 +1,6 @@
 "use client";
 
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { Card } from "@/components/ui/Card";
 import { skuLabel } from "@/lib/domain/format";
 import type { AppState, PickTask } from "@/lib/domain/types";
@@ -22,8 +23,11 @@ export function UpNextCard({
         {upcoming.map((t) => (
           <li key={t.id} className="flex items-center justify-between gap-2">
             <span className="font-mono">{data.bins.find((b) => b.id === t.binId)?.path}</span>
-            <span>
-              {skuLabel(data.skus.find((k) => k.id === t.skuId), lang)} × {t.qty}
+            <span className="flex items-center gap-2">
+              <SkuThumb sku={data.skus.find((k) => k.id === t.skuId)} size={28} />
+              <span>
+                {skuLabel(data.skus.find((k) => k.id === t.skuId), lang)} × {t.qty}
+              </span>
             </span>
           </li>
         ))}

@@ -57,7 +57,7 @@ export function PackQueue() {
         subtitle={tr("ออเดอร์ที่หยิบเสร็จและรอแพ็ก และใบปะหน้าที่ออกแล้ว", "Picked orders waiting to be packed, and labels already issued.")}
         actions={
           <Link
-            href="/console/pack/bench"
+            href="/admin/pack/bench"
             className="inline-flex min-h-11 items-center rounded-control bg-gold px-4 text-sm font-semibold text-ink"
           >
             ⚑ {tr("ไปโต๊ะแพ็ก", "Open pack bench")}

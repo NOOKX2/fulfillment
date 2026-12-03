@@ -37,7 +37,7 @@ export function CountCard({
   }, [ret, countable, skus, lang, tr]);
 
   return (
-    <Card dark={pda}>
+    <Card dark={false}>
       <CardTitle>{tr("สแกนสินค้าที่รับคืนทีละชิ้น", "Scan each returned item")}</CardTitle>
       <ScanInput pda={pda} onScan={onScan} label={tr("สแกนสินค้า", "Scan item")} autoFocus={!pda} />
       <div className="mt-3 flex items-center gap-3">
@@ -49,7 +49,7 @@ export function CountCard({
         </span>
       </div>
       <div className="mt-3">
-        <ScanSimulator dark={pda} chips={chips} onScan={onScan} />
+        <ScanSimulator dark={false} chips={chips} onScan={onScan} />
       </div>
     </Card>
   );

@@ -20,7 +20,7 @@ export function PickHeader({
   taskCount: number;
 }) {
   const { tr } = useT();
-  const dark = pda;
+  const dark = false; // PDA uses the light theme (see .pda-light)
   const muted = dark ? "text-silver-metal" : "text-muted";
   return (
     <Card dark={dark}>

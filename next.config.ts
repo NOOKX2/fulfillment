@@ -8,7 +8,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {
-    return [{ source: "/", destination: "/console", permanent: false }];
+    return [
+      { source: "/", destination: "/admin", permanent: false },
+      { source: "/console", destination: "/admin", permanent: false },
+      { source: "/console/:path*", destination: "/admin/:path*", permanent: false },
+      { source: "/pda", destination: "/staff", permanent: false },
+      { source: "/pda/:path*", destination: "/staff/:path*", permanent: false },
+    ];
   },
   turbopack: {
     rules: {

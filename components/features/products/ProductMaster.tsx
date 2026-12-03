@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { BarcodeSvg } from "@/components/scan/BarcodeSvg";
 import { PrintSheet } from "@/components/print/PrintSheet";
+import { SkuThumb } from "./SkuThumb";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/Card";
@@ -72,7 +73,12 @@ export function ProductMaster() {
     {
       key: "name",
       header: tr("ชื่อสินค้า", "Product name"),
-      cell: (k) => <span className="text-base font-bold leading-snug">{skuLabel(k, lang)}</span>,
+      cell: (k) => (
+        <span className="flex items-center gap-3">
+          <SkuThumb sku={k} size={44} />
+          <span className="text-base font-bold leading-snug">{skuLabel(k, lang)}</span>
+        </span>
+      ),
     },
     {
       key: "code",

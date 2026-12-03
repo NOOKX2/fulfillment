@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function StoragePage() {
-  redirect("/console/products");
+  redirect("/admin/products");
 }

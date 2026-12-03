@@ -17,7 +17,7 @@ export function PdaReturnList() {
   const open = data.returns.filter((r) => r.status !== "completed" && r.status !== "rejected");
   const intake = (raw: string) => {
     const res = actions.returnIntake({ raw });
-    if (res.ok) router.push(`/pda/returns/${res.data.returnId}`);
+    if (res.ok) router.push(`/staff/returns/${res.data.returnId}`);
   };
   return (
     <div className="space-y-4">
@@ -34,16 +34,16 @@ export function PdaReturnList() {
         ]}
         onScan={intake}
       />
-      {open.length === 0 ? <p className="text-silver-metal">{tr("ไม่มีรายการคืนค้าง", "No open returns")}</p> : null}
-      <ul className="space-y-3">
+      {open.length === 0 ? <p className="text-muted">{tr("ไม่มีรายการคืนค้าง", "No open returns")}</p> : null}
+      <ul className="divide-y-2 divide-silver-metal/40 border-y-2 border-silver-metal/40">
         {open.map((r) => (
           <li key={r.id}>
-            <Link href={`/pda/returns/${r.id}`} className="block rounded-lg border border-silver-metal/50 p-4 hover:border-gold">
+            <Link href={`/staff/returns/${r.id}`} className="block min-h-14 border-l-8 border-gold py-3.5 pl-3.5 pr-1 hover:bg-white/5">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="font-mono text-lg font-bold">{r.rmaNo}</span>
+                <span className="font-mono text-lg font-bold text-ink">{r.rmaNo}</span>
                 <StatusPill status={r.status} />
               </div>
-              <div className="text-sm text-silver-metal">{data.orders.find((o) => o.id === r.orderId)?.channelOrderNo}</div>
+              <div className="text-sm text-muted">{data.orders.find((o) => o.id === r.orderId)?.channelOrderNo}</div>
             </Link>
           </li>
         ))}
@@ -58,7 +58,7 @@ export function PdaReturn({ returnId }: { returnId: string }) {
   if (!exists) return <p>{tr("ไม่พบรายการคืน", "Return not found")}</p>;
   return (
     <div>
-      <Link href="/pda/returns" className="mb-2 inline-block text-sm text-gold underline underline-offset-2">
+      <Link href="/staff/returns" className="mb-2 inline-block text-sm text-gold-deep underline underline-offset-2">
         ← {tr("รายการคืน", "Returns")}
       </Link>
       <ReturnFlow returnId={returnId} pda />

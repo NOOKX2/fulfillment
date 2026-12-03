@@ -1,5 +1,6 @@
 "use client";
 
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { PathBreadcrumb } from "@/components/ui/PathBreadcrumb";
@@ -38,7 +39,8 @@ export function ReturnLineItem({
   return (
     <li className={`rounded-lg border p-3 ${rule}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <SkuThumb sku={k} size={52} />
+        <div className="min-w-0 flex-1">
           <div className="font-semibold">{skuLabel(k, lang)}</div>
           <div className={`text-sm tabular-nums ${sub}`}>
             {tr("รับแล้ว", "Received")} {line.receivedQty}/{line.expectedQty}
@@ -63,7 +65,7 @@ export function ReturnLineItem({
         </div>
       </div>
 
-      {needsGrade ? <GradePanel returnId={returnId} line={line} dark={pda} /> : null}
+      {needsGrade ? <GradePanel returnId={returnId} line={line} dark={false} /> : null}
 
       {needsRepack ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">

@@ -19,7 +19,7 @@ export function PdaHome() {
   ).length;
   const tiles = [
     {
-      href: "/pda/qc",
+      href: "/staff/qc",
       icon: "✔",
       title: tr("ตรวจคุณภาพตาม PO (QC)", "QC against PO"),
       sub: tr(
@@ -28,7 +28,7 @@ export function PdaHome() {
       ),
     },
     {
-      href: "/pda/putaway",
+      href: "/staff/putaway",
       icon: "⇥",
       title: tr("สแกนเข้าคลัง", "Warehouse scan"),
       sub: tr(
@@ -37,7 +37,7 @@ export function PdaHome() {
       ),
     },
     {
-      href: "/pda/pick",
+      href: "/staff/pick",
       icon: "≋",
       title: tr("หยิบสินค้า", "Pick"),
       sub: tr(
@@ -46,7 +46,7 @@ export function PdaHome() {
       ),
     },
     {
-      href: "/pda/shipping",
+      href: "/staff/shipping",
       icon: "▤",
       title: tr("หยิบเข้าขนส่ง", "Stage to courier"),
       sub: tr(
@@ -55,7 +55,7 @@ export function PdaHome() {
       ),
     },
     {
-      href: "/pda/returns",
+      href: "/staff/returns",
       icon: "↩",
       title: tr("รับคืน", "Returns"),
       sub: tr(

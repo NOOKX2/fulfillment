@@ -35,17 +35,13 @@ export const en = {
   "nav.group.returns": "6 · Returns",
   "nav.group.system": "System",
 
-  "mode.pda": "Open PDA mode",
-  "mode.console": "Console",
-
-  "pda.home": "PDA menu",
+  "pda.home": "Staff menu",
   "pda.receive": "Receive",
   "pda.putaway": "Putaway",
   "pda.pick": "Pick",
   "pda.shipping": "Shipping",
   "pda.returns": "Returns",
 
-  "common.language": "Language",
   "common.scan": "Scan",
   "common.scanPrompt": "Scan or type a barcode, then press Enter",
   "common.save": "Save",

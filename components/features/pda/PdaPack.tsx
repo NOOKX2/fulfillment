@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Select, Textarea } from "@/components/ui/form";
+import { SkuThumb } from "@/components/features/products/SkuThumb";
 import { mismatchText, skuLabel, type MismatchDetail } from "@/lib/domain/format";
 import type { BoxSize } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
@@ -78,7 +79,7 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
   const recentMismatch = session?.mismatches[session.mismatches.length - 1];
   const sinceOverride = session
     ? session.mismatches.filter((m) => !session.supervisorOverride || m.at > session.supervisorOverride.at)
-        .length
+      .length
     : 0;
   const needSupervisor = !!session && session.status === "blocked" && sinceOverride >= 3;
 
@@ -111,27 +112,27 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
 
   const goNext = () => {
     if (session?.status === "label_issued") actions.closePack(session.id);
-    if (nextReady) router.push(`/pda/pack/${nextReady.id}`);
-    else router.push("/pda/pick");
+    if (nextReady) router.push(`/staff/pack/${nextReady.id}`);
+    else router.push("/staff/pick");
   };
 
   const beaconMsg = recentMismatch
     ? mismatchText(
-        data,
-        {
-          reason: recentMismatch.reason,
-          expectedSkuId: recentMismatch.expectedSkuId,
-          scannedSkuId: recentMismatch.scannedSkuId,
-        } satisfies MismatchDetail,
-        lang,
-      )
+      data,
+      {
+        reason: recentMismatch.reason,
+        expectedSkuId: recentMismatch.expectedSkuId,
+        scannedSkuId: recentMismatch.scannedSkuId,
+      } satisfies MismatchDetail,
+      lang,
+    )
     : undefined;
 
   if (!order) {
     return (
       <div>
         <p className="text-silver-metal">{tr("ไม่พบออเดอร์", "Order not found")}</p>
-        <Link href="/pda/pick" className="mt-2 inline-block text-sm text-gold underline underline-offset-2">
+        <Link href="/staff/pick" className="mt-2 inline-block text-sm text-gold underline underline-offset-2">
           ← {tr("รอบหยิบ", "Waves")}
         </Link>
       </div>
@@ -141,13 +142,13 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
   if (bootError && !session) {
     return (
       <div className="space-y-3">
-        <Link href="/pda/pick" className="inline-block text-sm text-gold underline underline-offset-2">
+        <Link href="/staff/pick" className="inline-block text-sm text-gold underline underline-offset-2">
           ← {tr("รอบหยิบ", "Waves")}
         </Link>
         <p className="text-silver-metal">
           {tr("แพ็กออเดอร์นี้ไม่ได้", "Cannot pack this order")} ({bootError})
         </p>
-        <Link href="/pda/pick" className="text-sm font-semibold text-gold underline underline-offset-2">
+        <Link href="/staff/pick" className="text-sm font-semibold text-gold underline underline-offset-2">
           → {tr("ไปหยิบ", "Go to pick")}
         </Link>
       </div>
@@ -167,7 +168,7 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-4">
-      <Link href="/pda/pick" className="inline-block text-sm text-gold underline underline-offset-2">
+      <Link href="/staff/pick" className="inline-block text-sm text-gold underline underline-offset-2">
         ← {tr("รอบหยิบ", "Waves")}
       </Link>
 
@@ -204,18 +205,20 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
               return (
                 <li
                   key={e.skuId}
-                  className={`rounded-lg border px-3 py-3 ${
-                    complete ? "border-gold/50 bg-gold/10" : "border-silver-metal/40"
-                  }`}
+                  className={`rounded-lg border px-3 py-3 ${complete ? "border-gold/50 bg-gold/10" : "border-silver-metal/40"
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium">
-                        {complete ? "✓ " : "○ "}
-                        {skuLabel(sku, lang)}
-                      </div>
-                      <div className="text-xs text-silver-metal tabular-nums">
-                        {got} / {e.qty}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <SkuThumb sku={sku} size={56} />
+                      <div className="min-w-0">
+                        <div className="font-medium">
+                          {complete ? "✓ " : "○ "}
+                          {skuLabel(sku, lang)}
+                        </div>
+                        <div className="text-xs text-silver-metal tabular-nums">
+                          {got} / {e.qty}
+                        </div>
                       </div>
                     </div>
                     {!complete && !session.redLightOn ? (
@@ -245,12 +248,12 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
               🖨 {tr("พิมพ์ใบปะหน้า", "Print label")}
             </Button>
             <Link
-              href={`/pda/shipping/${shipment.carrier}`}
+              href={`/staff/shipping/${shipment.carrier}`}
               className="inline-flex min-h-11 items-center justify-center rounded-control bg-gold px-4 text-sm font-semibold text-ink"
             >
               → {tr("ไปวางเลนขนส่ง", "Go to shipping lane")}
             </Link>
-            <Button variant="secondary" onDark className="w-full" onClick={goNext}>
+            <Button variant="secondary" className="w-full" onClick={goNext}>
               {nextReady ? tr("แพ็กออเดอร์ถัดไป", "Pack next order") : tr("กลับไปหยิบ", "Back to pick")}
             </Button>
           </div>
@@ -293,7 +296,7 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
           {session.status === "blocked" ? (
             <div className="space-y-2 rounded-lg border-2 border-dashed border-gold p-3">
               {recentMismatch?.reason === "over_qty" && !needSupervisor ? (
-                <Button size="sm" variant="secondary" onDark onClick={() => actions.packClearAlarm(session.id)}>
+                <Button size="sm" variant="secondary" onClick={() => actions.packClearAlarm(session.id)}>
                   {tr("เอาออกแล้ว – ปิดไฟแดง", "Removed – clear alarm")}
                 </Button>
               ) : null}
@@ -302,7 +305,7 @@ export function PdaPackOrder({ orderId }: { orderId: string }) {
                   {tr("ผิดซ้ำ 3 ครั้ง – ต้องให้หัวหน้างานอนุมัติ", "3 mismatches – supervisor required")}
                 </p>
               ) : null}
-              <Button size="sm" variant="secondary" onDark onClick={() => setOverrideOpen(true)}>
+              <Button size="sm" variant="secondary" onClick={() => setOverrideOpen(true)}>
                 🔑 {tr("หัวหน้างานปลดล็อก", "Supervisor override")}
               </Button>
             </div>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Badge, StatusPill } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import {
   Card,
   CardTitle,
@@ -17,7 +16,6 @@ import { ProductCell } from "./qcCells";
 import { asnTotals, pendingQcLots } from "@/lib/domain/inboundStage";
 import type { AsnLine } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
-import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
 
 type StepState = "done" | "active" | "todo";
@@ -35,8 +33,8 @@ export function AsnDetail({
   const router = useRouter();
   const data = useWms((s) => s.data);
   const asn = data.asns.find((a) => a.id === asnId);
-  const backHref = context === "putaway" ? "/console/putaway" : "/console/inbound/qc";
-  const putawayHref = `/console/putaway/asn/${asnId}`;
+  const backHref = context === "putaway" ? "/admin/putaway" : "/admin/inbound/qc";
+  const putawayHref = `/admin/putaway/asn/${asnId}`;
 
   useEffect(() => {
     if (context === "qc" && asn?.qcApproved) {
@@ -81,8 +79,6 @@ export function AsnDetail({
   const totalCount = ptasks.length;
   const scannedCount = ptasks.filter((pt) => pt.status === "completed").length;
   const p3 = !!asn.qcApproved;
-  const receiptsWithQty = receipts.filter((r) => r.qty > 0);
-  const readyToApprove = receiptsWithQty.length > 0 && qcLots === 0 && !p3;
 
   const lineStatus = (ln: AsnLine) => {
     const lots = receipts.filter((r) => r.skuId === ln.skuId);
@@ -150,7 +146,7 @@ export function AsnDetail({
       return {
         badge: (
           <Badge tone="accent" icon="●">
-            {tr("ตรวจครบ · รออนุมัติ QC", "QC done · await approve")}
+            {tr("ตรวจครบ · อนุมัติอัตโนมัติ", "QC done · auto-approved")}
           </Badge>
         ),
         detail: tr(`QC ${qcDone}/${qty}`, `QC ${qcDone}/${qty}`),
@@ -204,11 +200,6 @@ export function AsnDetail({
   const th =
     "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted";
 
-  const approve = () => {
-    const r = actions.approveQc(asn.id);
-    if (r.ok) router.push(putawayHref);
-  };
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -234,20 +225,22 @@ export function AsnDetail({
           <span aria-hidden>←</span> {tr("กลับ", "Back")}
         </Link>
         {context === "qc" ? (
-          <Button
-            size="sm"
-            onClick={approve}
-            disabled={!readyToApprove}
-            title={
-              readyToApprove
-                ? undefined
-                : receiptsWithQty.length === 0
-                  ? tr("รอตรวจที่ PDA ตามใบ PO ก่อน", "Inspect on PDA against the PO first")
-                  : tr("รอตรวจครบทุกล็อตก่อน", "Inspect every lot first")
-            }
-          >
-            ✓ {tr("อนุมัติ QC", "Approve QC")}
-          </Button>
+          asn.qcApproved ? (
+            <span
+              aria-disabled="true"
+              className={`${pillBtn} cursor-default border border-success bg-success/10 text-success`}
+            >
+              ✓ {tr("QC ผ่านแล้ว (อัตโนมัติ)", "QC passed (auto)")}
+            </span>
+          ) : (
+            <span
+              aria-disabled="true"
+              title={tr("ระบบอนุมัติอัตโนมัติเมื่อ PDA ตรวจครบ", "Auto-approved once PDA finishes QC")}
+              className={`${pillBtn} cursor-default border border-dashed border-ink/30 bg-silver text-muted`}
+            >
+              {tr("รอ PDA ตรวจ QC", "Awaiting PDA QC")}
+            </span>
+          )
         ) : asn.putawayApproved ? (
           <span
             aria-disabled="true"
