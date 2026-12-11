@@ -114,7 +114,7 @@ export function PdaPutaway({ taskId }: { taskId: string }) {
       {done && nextId ? (
         <Link
           href={`/staff/putaway/${nextId}`}
-          className="mt-4 flex min-h-14 items-center justify-center rounded-control bg-gold text-base font-semibold text-ink"
+          className="putaway-next-cta mt-3 flex min-h-14 items-center justify-center rounded-control bg-gold text-base font-semibold text-ink"
         >
           {tr("งานถัดไป →", "Next task →")}
         </Link>

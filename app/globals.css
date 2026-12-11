@@ -65,8 +65,45 @@
   animation: beacon 0.8s ease-in-out infinite;
 }
 
+/* Putaway completed: one-shot enter so the result panel feels finished, not static. */
+@keyframes putaway-done-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.putaway-done {
+  animation: putaway-done-in 0.35s ease-out both;
+}
+
+@keyframes putaway-next-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+.putaway-next-cta {
+  animation: putaway-next-pulse 0.9s ease-in-out 0.35s 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .beacon-pulse {
+    animation: none;
+  }
+
+  .putaway-done,
+  .putaway-next-cta {
     animation: none;
   }
 

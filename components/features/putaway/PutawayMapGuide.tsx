@@ -31,11 +31,13 @@ export function PutawayMapGuide({
   task,
   sku,
   onPickBin,
+  onResuggest,
 }: {
   data: AppState;
   task: PutawayTask;
   sku: Sku;
   onPickBin: (binId: string) => void;
+  onResuggest?: () => void;
 }) {
   const { tr } = useT();
   const [printing, setPrinting] = useState(false);
@@ -59,6 +61,8 @@ export function PutawayMapGuide({
     });
   }, [task.suggestions, task.qty, data, sku]);
 
+  const primaryRank = rows.find((r) => r.fits)?.rank;
+
   const print = () => {
     setPrinting(true);
     requestAnimationFrame(() => {
@@ -67,74 +71,95 @@ export function PutawayMapGuide({
     });
   };
 
-  const muted = "text-ink";
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 flex-1 text-base font-semibold">
-          {tr("ตำแหน่งที่แนะนำ", "Suggested locations")}
+          {tr("เก็บที่ไหน", "Where to put")}
         </h2>
         <Button size="sm" variant="secondary" onDark={false} onClick={print} className="shrink-0">
-          ⎙ {tr("พิมพ์", "Print")}
+          ⎙ {tr("พิมพ์ตำแหน่ง", "Print locations")}
         </Button>
       </div>
 
       {rows.length === 0 ? (
-        <p className={`text-sm ${muted}`}>{tr("ยังไม่มีตำแหน่ง", "No locations yet")}</p>
+        <p className="text-sm text-ink">{tr("ยังไม่มีตำแหน่ง", "No locations yet")}</p>
       ) : (
         <ol className="space-y-2">
-          {rows.map((r) => (
-            <li key={r.bin.id}>
-              <button
-                type="button"
-                disabled={!r.fits}
-                onClick={() => {
-                  if (!r.fits) return;
-                  onPickBin(r.bin.id);
-                }}
-                className={`w-full rounded-lg border-2 px-3 py-3 text-left transition ${
-                  !r.fits
-                    ? "cursor-not-allowed border-danger/40 opacity-75"
-                    : "border-silver-metal bg-white hover:border-gold hover:bg-silver/40"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      r.fits ? "bg-gold text-ink" : "bg-silver text-muted"
-                    }`}
-                  >
-                    {r.rank}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className={`font-mono text-xl font-bold tracking-wide ${
-                        r.fits ? "text-gold-deep" : "text-danger"
+          {rows.map((r) => {
+            const isPrimary = r.fits && r.rank === primaryRank;
+            return (
+              <li key={r.bin.id}>
+                <button
+                  type="button"
+                  disabled={!r.fits}
+                  onClick={() => {
+                    if (!r.fits) return;
+                    onPickBin(r.bin.id);
+                  }}
+                  className={`w-full rounded-lg border-2 px-3 py-3 text-left transition ${
+                    !r.fits
+                      ? "cursor-not-allowed border-danger/40 opacity-75"
+                      : isPrimary
+                        ? "border-gold bg-gold/15 hover:bg-gold/25"
+                        : "border-silver-metal bg-white hover:border-gold hover:bg-silver/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                        r.fits ? "bg-gold text-ink" : "bg-silver text-muted"
                       }`}
                     >
-                      {r.bin.path}
-                    </div>
-                    <div
-                      className={`mt-0.5 text-sm tabular-nums ${
-                        r.fits ? muted : "font-semibold text-danger"
-                      }`}
-                    >
-                      {r.fits ? (
-                        <>
-                          {tr("ว่าง", "Room")} {r.freeQty}
-                        </>
-                      ) : (
-                        tr("ว่างไม่พอ", "Not enough room")
-                      )}
+                      {r.rank}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      {isPrimary ? (
+                        <div className="mb-0.5 text-xs font-semibold text-gold-deep">
+                          {tr("ไปที่นี่ก่อน", "Go here first")}
+                        </div>
+                      ) : null}
+                      <div
+                        className={`font-mono font-bold tracking-wide ${
+                          isPrimary ? "text-2xl text-gold-deep" : r.fits ? "text-xl text-gold-deep" : "text-xl text-danger"
+                        }`}
+                      >
+                        {r.bin.path}
+                      </div>
+                      <div
+                        className={`mt-0.5 text-sm tabular-nums ${
+                          r.fits ? "text-ink" : "font-semibold text-danger"
+                        }`}
+                      >
+                        {r.fits
+                          ? tr(
+                              `เก็บ ${task.qty} · ว่าง ${r.freeQty} พอใส่ได้`,
+                              `Need ${task.qty} · room ${r.freeQty} · fits`,
+                            )
+                          : tr(
+                              `ว่าง ${r.freeQty} · ไม่พอสำหรับ ${task.qty}`,
+                              `Room ${r.freeQty} · short for ${task.qty}`,
+                            )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
+
+      {onResuggest ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-silver-metal/60 pt-3">
+          <span className="mr-1 text-xs font-semibold text-muted">
+            {tr("เครื่องมือ", "Tools")}
+          </span>
+          <Button size="sm" variant="secondary" onDark={false} onClick={onResuggest}>
+            ↻ {tr("คำนวณใหม่", "Re-suggest")}
+          </Button>
+        </div>
+      ) : null}
 
       {printing ? <PutawayLocationPrintSheet task={task} sku={sku} rows={rows} /> : null}
     </div>

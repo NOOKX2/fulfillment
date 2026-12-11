@@ -141,8 +141,8 @@ export function PoChecklistSheet({ asnId }: { asnId: string }) {
 }
 
 /**
- * Compact PO strip for putaway: PO no + print, current line only.
- * Expand to see the full PO lines when needed.
+ * Compact PO reference for putaway: collapsed by default so it doesn't compete
+ * with the primary "where to put" action. Expand only when checking other lines.
  */
 export function PoChecklistPanel({
   asnId,
@@ -168,9 +168,7 @@ export function PoChecklistPanel({
       };
     },
   );
-  const current = highlightSkuId ? lines.find((ln) => ln.skuId === highlightSkuId) : undefined;
-  const muted = "text-ink";
-  const more = Math.max(0, lines.length - (current ? 1 : 0));
+  const more = Math.max(0, lines.length - (highlightSkuId ? 1 : 0));
   const receipts = data.receipts.filter((r) => r.asnId === asnId);
   const putawayDone = (skuId: string) => {
     const tasks = data.putaway.filter(
@@ -182,66 +180,55 @@ export function PoChecklistPanel({
     return tasks.length > 0 && tasks.every((t) => t.status === "completed");
   };
 
+  const summaryExtra =
+    more > 0
+      ? tr(` · อีก ${more} รายการ`, ` · ${more} more`)
+      : tr(` · ${lines.length} รายการ`, ` · ${lines.length} lines`);
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 text-sm font-semibold">
-          <span className={muted}>{tr("PO", "PO")}</span>{" "}
+    <details className="text-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 font-semibold text-ink">
+          <span className="text-muted">{tr("อ้างอิง PO", "PO ref")}</span>{" "}
           <span className="font-mono">{po?.poNo ?? "-"}</span>
-        </div>
+          <span className="font-normal text-muted">{summaryExtra}</span>
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-gold-deep">
+          {tr("ดูรายการ ▾", "View lines ▾")}
+        </span>
+      </summary>
+      <div className="mt-2 flex justify-end">
         <PoChecklistPrintButton asnId={asnId} onDark={false} />
       </div>
-      {current ? (
-        <div className="rounded-lg border border-gold/50 bg-gold/20 px-3 py-2 text-sm">
-          <div className="flex items-center gap-1.5 font-semibold text-gold-deep">
-            {putawayDone(current.skuId) ? <span aria-hidden>✓</span> : null}
-            {current.name}
-          </div>
-          <div className={`tabular-nums ${muted}`}>
-            {current.qtyLabel}
-            {more > 0 ? (
-              <>
-                <span className="mx-1.5">·</span>
-                {tr(`อีก ${more} รายการใน PO`, `${more} more on PO`)}
-              </>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      <details className="text-sm">
-        <summary className={`cursor-pointer select-none font-semibold ${muted}`}>
-          {tr("ดูใบ PO ทั้งหมด", "Full PO")}
-        </summary>
-        <ul className="mt-2 divide-y divide-silver rounded-lg border border-silver-metal">
-          {lines.map((ln) => {
-            const active = highlightSkuId === ln.skuId;
-            const done = putawayDone(ln.skuId);
-            return (
-              <li
-                key={ln.skuId}
-                className={`flex items-start justify-between gap-2 px-3 py-2 ${
-                  active ? "bg-gold/25" : ""
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-1.5 font-semibold leading-snug">
-                  {done ? <span aria-hidden>✓</span> : null}
-                  {ln.name}
-                </div>
-                <div className="shrink-0 tabular-nums">
-                  {done ? (
-                    <span className="text-gold-deep">
-                      ✓ {tr("เข้าคลังแล้ว", "Put away")}
-                    </span>
-                  ) : (
-                    ln.qtyLabel
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </details>
-    </div>
+      <ul className="mt-2 divide-y divide-silver rounded-lg border border-silver-metal">
+        {lines.map((ln) => {
+          const active = highlightSkuId === ln.skuId;
+          const done = putawayDone(ln.skuId);
+          return (
+            <li
+              key={ln.skuId}
+              className={`flex items-start justify-between gap-2 px-3 py-2 ${
+                active ? "bg-gold/25" : ""
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-1.5 font-semibold leading-snug">
+                {done ? <span aria-hidden>✓</span> : null}
+                {ln.name}
+              </div>
+              <div className="shrink-0 tabular-nums">
+                {done ? (
+                  <span className="text-gold-deep">
+                    ✓ {tr("เข้าคลังแล้ว", "Put away")}
+                  </span>
+                ) : (
+                  ln.qtyLabel
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 

@@ -254,7 +254,7 @@ export function confirmOrderPick(
       toteId,
       orderId: order.id,
       channelOrderNo: order.channelOrderNo,
-      waveDone: wave.status === "picked" || wave.status === "closed",
+      waveDone: (wave.status as string) === "picked" || (wave.status as string) === "closed",
     });
   }
   if (order.status !== "in_wave" && order.status !== "picking") {
@@ -310,7 +310,7 @@ export function confirmOrderPick(
   }
 
   refreshOrderPicked(s, order.id);
-  if (order.status !== "picked") {
+  if ((order.status as string) !== "picked") {
     // Force completion when every live allocation is picked (refresh is a no-op if empty).
     const live = s.allocations.filter((a) => a.orderId === order.id && a.status !== "cancelled");
     if (live.length > 0 && live.every((a) => a.picked >= a.qty)) {

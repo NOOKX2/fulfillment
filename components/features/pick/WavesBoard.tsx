@@ -3,23 +3,25 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CarrierLogo } from "@/components/features/shipping/CarrierLogo";
-import { ControlHero, KpiTile, Pipeline, ReviewBanner } from "@/components/features/overview/ControlBits";
 import { Badge, StatusPill } from "@/components/ui/Badge";
-import { EmptyState, ProgressBar } from "@/components/ui/Card";
+import { EmptyState, PageHeader, ProgressBar } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
-import { Input } from "@/components/ui/form";
+import { Input, Select } from "@/components/ui/form";
 import { Tabs } from "@/components/ui/Tabs";
 import { localDayMonthHM, localHM, nowISO } from "@/lib/clock";
 import { skuLabel } from "@/lib/domain/format";
 import { waveOrderPickLists } from "@/lib/domain/pickLists";
 import { routeDistance } from "@/lib/domain/routing";
-import type { PickTask, Wave } from "@/lib/domain/types";
+import type { CarrierCode, PickTask, Wave } from "@/lib/domain/types";
 import { useT } from "@/lib/i18n/useT";
 import { actions } from "@/lib/store/actions";
 import { useWms } from "@/lib/store/store";
 import { formatDuration, shipUrgency } from "@/components/features/orders/orderUtil";
 
 type TabKey = "live" | "review" | "done" | "all";
+type StageKey = "waiting" | "released" | "picking" | "done";
+
+const CARRIERS: CarrierCode[] = ["flash", "jt", "spx", "thaipost"];
 
 function isLive(status: Wave["status"]) {
   return status === "draft" || status === "released" || status === "picking";
@@ -38,6 +40,8 @@ export function WavesBoard() {
   const data = useWms((s) => s.data);
   const [now] = useState(() => nowISO());
   const [tab, setTab] = useState<TabKey>("live");
+  const [stage, setStage] = useState<StageKey | null>(null);
+  const [carrier, setCarrier] = useState<CarrierCode | "">("");
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -65,27 +69,54 @@ export function WavesBoard() {
     return { tasks, orders, shorts, pendingStops, doneStops, pickedOrders, overdue, soon, needsReview };
   };
 
+  const waveStatusLabel = (status: Wave["status"]) => {
+    if (status === "released") return tr("รอหยิบ", "Waiting to pick");
+    if (status === "picked") return tr("หยิบครบ", "Picked");
+    if (status === "closed") return tr("ปิดรอบแล้ว", "Closed");
+    if (status === "picking") return tr("กำลังหยิบ", "Picking");
+    if (status === "draft") return tr("ร่าง", "Draft");
+    return st(status);
+  };
+
+  const reviewReason = (w: Wave) => {
+    const m = waveMeta(w);
+    const parts = [
+      m.shorts.length > 0 ? `${tr("ของขาด", "Short")} ${m.shorts.length}` : "",
+      m.overdue > 0 ? `${tr("เลยกำหนด", "Overdue")} ${m.overdue}` : "",
+      w.status === "draft" ? tr("ยังเป็นร่าง", "Still draft") : "",
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : "—";
+  };
+
   const readyWaiting = data.orders.filter(
     (o) => (o.status === "paid_reserved" || o.status === "allocated") && !o.waveId,
   );
   const liveWaves = waves.filter((w) => isLive(w.status));
+  const waitingToPick = waves.filter((w) => w.status === "released" || w.status === "draft");
   const pickingWaves = waves.filter((w) => w.status === "picking");
   const reviewWaves = waves.filter((w) => waveMeta(w).needsReview);
   const doneWaves = waves.filter((w) => isDone(w.status));
-  const shortCount = data.pickTasks.filter((t) => t.status === "short").length;
   const pickingOrders = data.orders.filter((o) => o.status === "in_wave" || o.status === "picking").length;
-  const pickedToday = data.orders.filter((o) => o.status === "picked" || o.status === "packing" || o.status === "packed").length;
 
   const needle = q.trim().toLowerCase();
   const visible = waves.filter((w) => {
-    if (tab === "live" && !isLive(w.status)) return false;
+    if (stage === "released" && w.status !== "released" && w.status !== "draft") return false;
+    if (stage === "picking" && w.status !== "picking") return false;
+    if (stage === "done" && !isDone(w.status)) return false;
+    if (stage === "waiting") return false;
+    if (!stage && tab === "live" && !isLive(w.status)) return false;
     if (tab === "review" && !waveMeta(w).needsReview) return false;
-    if (tab === "done" && !isDone(w.status)) return false;
+    if (!stage && tab === "done" && !isDone(w.status)) return false;
+    if (stage && tab === "done" && !isDone(w.status)) return false;
+    if (stage && tab === "live" && !isLive(w.status) && stage !== "done") return false;
+    if (carrier && w.carrier !== carrier) return false;
     if (!needle) return true;
     const hay = [
       w.name,
       w.carrier ?? "",
+      w.carrier ? st(w.carrier) : "",
       st(w.strategy),
+      waveStatusLabel(w.status),
       ...w.orderIds.map((id) => data.orders.find((o) => o.id === id)?.channelOrderNo ?? ""),
     ]
       .join(" ")
@@ -93,45 +124,144 @@ export function WavesBoard() {
     return hay.includes(needle);
   });
 
-  const selected = visible.find((w) => w.id === selectedId) ?? visible[0] ?? null;
+  const selected = visible.find((w) => w.id === selectedId) ?? null;
   const selectedMeta = selected ? waveMeta(selected) : null;
   const lists = selected ? waveOrderPickLists(data, selected.orderIds, lang) : [];
 
+  const chooseStage = (next: StageKey) => {
+    setSelectedId(null);
+    if (stage === next) {
+      setStage(null);
+      setTab("live");
+      return;
+    }
+    setStage(next);
+    if (next === "done") setTab("done");
+    else if (next === "waiting") setTab("all");
+    else setTab("live");
+  };
+
+  const waveCols: Column<Wave>[] = [
+    {
+      key: "name",
+      header: tr("รอบ", "Wave"),
+      cell: (w) => (
+        <button
+          type="button"
+          className="font-semibold text-gold-deep underline"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedId(w.id);
+          }}
+        >
+          {w.name}
+        </button>
+      ),
+    },
+    {
+      key: "carrier",
+      header: tr("ขนส่ง", "Carrier"),
+      cell: (w) =>
+        w.carrier ? (
+          <span className="inline-flex items-center gap-2">
+            <CarrierLogo code={w.carrier} size={28} />
+            <span>{st(w.carrier)}</span>
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    { key: "strategy", header: tr("ประเภท", "Type"), cell: (w) => st(w.strategy) },
+    {
+      key: "orders",
+      header: tr("ออเดอร์", "Orders"),
+      align: "right",
+      cell: (w) => {
+        const m = waveMeta(w);
+        return `${m.pickedOrders}/${m.orders.length}`;
+      },
+    },
+    {
+      key: "progress",
+      header: tr("ความคืบหน้า", "Progress"),
+      cell: (w) => {
+        const m = waveMeta(w);
+        return (
+          <div className="min-w-28">
+            <ProgressBar value={m.doneStops} max={Math.max(m.tasks.length, 1)} />
+            <div className="mt-1 text-xs tabular-nums text-muted">
+              {m.doneStops}/{m.tasks.length || 0} {tr("จุด", "stops")}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: tr("สถานะ", "Status"),
+      cell: (w) => <StatusPill status={w.status} label={waveStatusLabel(w.status)} />,
+    },
+    {
+      key: "review",
+      header: tr("ต้องตรวจ", "Review"),
+      cell: (w) =>
+        waveMeta(w).needsReview ? (
+          <Badge tone="outline" icon="!">
+            {reviewReason(w)}
+          </Badge>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
+    },
+  ];
+
   const taskCols: Column<PickTask>[] = [
-    { key: "seq", header: "#", align: "right", cell: (t) => t.seq },
+    { key: "seq", header: tr("ลำดับ", "Seq"), align: "right", cell: (t) => t.seq },
     {
       key: "bin",
-      header: tr("ช่อง", "Bin"),
+      header: tr("ตำแหน่ง", "Location"),
       cell: (t) => <span className="font-mono text-xs">{data.bins.find((b) => b.id === t.binId)?.path}</span>,
     },
     { key: "sku", header: tr("สินค้า", "SKU"), cell: (t) => skuLabel(data.skus.find((k) => k.id === t.skuId), lang) },
-    { key: "lot", header: tr("ล็อต", "Lot"), cell: (t) => <span className="font-mono text-xs">{t.lotNo}</span> },
-    { key: "qty", header: tr("หยิบ/ต้องหยิบ", "Picked / need"), align: "right", cell: (t) => `${t.pickedQty} / ${t.qty}` },
+    { key: "qty", header: tr("หยิบแล้ว", "Picked"), align: "right", cell: (t) => `${t.pickedQty} / ${t.qty}` },
     { key: "st", header: tr("สถานะ", "Status"), cell: (t) => <StatusPill status={t.status} /> },
   ];
 
-  const byCarrier = (["flash", "jt", "spx", "thaipost"] as const).map((code) => ({
-    code,
-    count: liveWaves.filter((w) => w.carrier === code).length,
-    orders: liveWaves.filter((w) => w.carrier === code).reduce((n, w) => n + w.orderIds.length, 0),
-  }));
+  const steps: { key: StageKey; label: string; value: number; unit: string }[] = [
+    { key: "waiting", label: tr("รอจัดรอบ", "Waiting to wave"), value: readyWaiting.length, unit: tr("ออเดอร์", "orders") },
+    { key: "released", label: tr("รอหยิบ", "Waiting to pick"), value: waitingToPick.length, unit: tr("รอบ", "waves") },
+    { key: "picking", label: tr("กำลังหยิบ", "Picking"), value: pickingWaves.length, unit: tr("รอบ", "waves") },
+    { key: "done", label: tr("หยิบครบแล้ว", "Picked"), value: doneWaves.length, unit: tr("รอบ", "waves") },
+  ];
+
+  const routeNow =
+    selected && selectedMeta && selected.status !== "draft" && selectedMeta.tasks.length > 0
+      ? routeDistance(selectedMeta.tasks.map((t) => seqOf(t.binId)))
+      : null;
+  const routeByOrder =
+    selected && selectedMeta
+      ? routeDistance(
+          data.allocations
+            .filter((a) => selected.orderIds.includes(a.orderId) && a.status !== "cancelled")
+            .map((a) => seqOf(a.binId)),
+        )
+      : null;
 
   return (
-    <div className="-m-5 min-w-0 md:-m-6">
-      <ControlHero
-        kicker={tr("ศูนย์ควบคุม · หยิบสินค้า", "Control tower · Picking")}
+    <div className="min-w-0 space-y-5">
+      <PageHeader
         title={tr("ภาพรวมรอบหยิบ", "Wave overview")}
         subtitle={tr(
-          "ระบบจัดรอบและปล่อยงานให้อัตโนมัติ พนักงานหยิบบนหน้างาน — แอดมินใช้หน้านี้ตรวจความคืบหน้า ของขาด และออเดอร์ใกล้กำหนดส่ง",
-          "Waves are built and released automatically. Floor staff pick; admins review progress, shorts, and orders nearing ship-by.",
+          "ระบบจัดรอบให้อัตโนมัติ พนักงานหยิบที่หน้างาน หน้านี้ใช้ตรวจความคืบหน้า ของขาด และออเดอร์ที่ต้องส่งก่อน",
+          "Waves are built automatically. Floor staff pick; this page is for reviewing progress, shorts, and orders due soon.",
         )}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
               href="/admin/pack"
-              className="inline-flex min-h-11 items-center rounded-control border border-white px-4 text-sm font-semibold text-white hover:bg-white/10"
+              className="inline-flex min-h-11 items-center rounded-control border border-ink px-4 text-sm font-semibold text-ink hover:bg-silver"
             >
-              {tr("ไปภาพรวมแพ็ก", "Pack overview")} →
+              {tr("ไปภาพรวมแพ็ก", "Pack overview")}
             </Link>
             <Link
               href="/staff/pick"
@@ -141,340 +271,260 @@ export function WavesBoard() {
             </Link>
           </div>
         }
-      >
-        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("รอบที่กำลังเดิน", "Live waves")}</div>
-            <div className="text-2xl font-bold tabular-nums">{liveWaves.length}</div>
-          </div>
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("กำลังหยิบ", "Picking now")}</div>
-            <div className="text-2xl font-bold tabular-nums">{pickingWaves.length}</div>
-          </div>
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("ออเดอร์ในรอบ", "Orders in waves")}</div>
-            <div className="text-2xl font-bold tabular-nums">{pickingOrders}</div>
-          </div>
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("หยิบแล้ว / แพ็ก", "Picked / packing")}</div>
-            <div className="text-2xl font-bold tabular-nums">{pickedToday}</div>
-          </div>
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("ของขาด", "Short picks")}</div>
-            <div className={`text-2xl font-bold tabular-nums ${shortCount > 0 ? "text-gold" : ""}`}>{shortCount}</div>
-          </div>
-          <div className="rounded-lg border border-white/15 bg-white/5 px-3 py-3">
-            <div className="text-xs text-silver-metal">{tr("รอจัดรอบ", "Waiting to wave")}</div>
-            <div className="text-2xl font-bold tabular-nums">{readyWaiting.length}</div>
-          </div>
-        </div>
-      </ControlHero>
+      />
 
-      <div className="min-w-0 space-y-5 px-5 py-5 md:px-6">
-        <ReviewBanner>
-          {tr(
-            "โหมดตรวจสอบ: ไม่ต้องสร้างรอบ ปล่อยงาน หรือหยิบบนหน้านี้ ระบบจัดกลุ่มตามประเภทบรรจุและขนส่ง แล้วปล่อยให้พนักงานหยิบ",
-            "Review mode: waves are grouped by pack type and carrier, then released for floor picking.",
-          )}
-        </ReviewBanner>
+      <p className="text-sm text-ink">
+        {tr("ตอนนี้มี", "There are")}{" "}
+        <strong className="tabular-nums">{waitingToPick.length}</strong> {tr("รอบที่รอหยิบ", "waves waiting to pick")}
+        {" · "}
+        <strong className="tabular-nums">{pickingOrders}</strong> {tr("ออเดอร์ที่ยังอยู่ในรอบ", "orders still in waves")}
+        {" · "}
+        <strong className={`tabular-nums ${reviewWaves.length > 0 ? "text-danger" : ""}`}>{reviewWaves.length}</strong>{" "}
+        {tr("รายการที่ต้องตรวจ", "items to review")}
+      </p>
 
-        <Pipeline
-          steps={[
-            { label: tr("พร้อมจัดรอบ", "Ready"), value: readyWaiting.length, hint: tr("ล็อกสต็อกแล้ว", "Stock reserved") },
-            { label: tr("ปล่อยแล้ว", "Released"), value: waves.filter((w) => w.status === "released").length },
-            { label: tr("กำลังหยิบ", "Picking"), value: pickingWaves.length },
-            { label: tr("หยิบครบ", "Picked"), value: waves.filter((w) => w.status === "picked").length },
-            { label: tr("ปิดรอบแล้ว", "Closed"), value: waves.filter((w) => w.status === "closed").length },
-          ]}
-        />
+      <ol className="flex flex-col gap-2 md:flex-row md:items-stretch">
+        {steps.map((step, i) => {
+          const active = stage === step.key;
+          return (
+            <li key={step.key} className="flex min-w-0 flex-1 items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => chooseStage(step.key)}
+                className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left ${
+                  active ? "border-gold bg-gold/15" : "border-silver-metal bg-white hover:border-ink"
+                }`}
+              >
+                <span className="block text-xs font-semibold text-muted">
+                  {i + 1}. {step.label}
+                </span>
+                <span className="mt-0.5 block text-lg font-bold tabular-nums">
+                  {step.value} <span className="text-sm font-semibold text-muted">{step.unit}</span>
+                </span>
+              </button>
+              {i < steps.length - 1 ? (
+                <span aria-hidden className="hidden text-muted md:inline">
+                  →
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {byCarrier.map((c) => (
-            <div key={c.code} className="flex items-center gap-3 rounded-lg border border-silver-metal bg-white px-3 py-3">
-              <CarrierLogo code={c.code} size={36} />
-              <div>
-                <div className="text-sm font-semibold">{st(c.code)}</div>
-                <div className="text-xs text-muted">
-                  {c.count} {tr("รอบสด", "live waves")} · {c.orders} {tr("ออเดอร์", "orders")}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {readyWaiting.length > 0 ? (
-          <section className="rounded-lg border border-silver-metal bg-silver/40 p-4">
-            <h2 className="mb-2 text-sm font-semibold">
-              {tr("ออเดอร์ที่ระบบจะจัดรอบให้", "Orders waiting to be waved")} ({readyWaiting.length})
-            </h2>
-            <ul className="flex flex-wrap gap-2">
-              {readyWaiting.slice(0, 12).map((o) => (
-                <li key={o.id}>
-                  <Link
-                    href={`/admin/orders/${o.id}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-silver-metal bg-white px-3 py-1 text-xs font-semibold hover:border-ink"
-                  >
-                    <span className="font-mono">{o.channelOrderNo}</span>
-                    <span className="text-muted">{st(o.carrier)}</span>
+      {stage === "waiting" || (stage === null && readyWaiting.length > 0) ? (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold">
+            {tr("ออเดอร์ที่ระบบจะจัดรอบให้", "Orders waiting to be waved")} ({readyWaiting.length})
+          </h2>
+          {readyWaiting.length === 0 ? (
+            <EmptyState>{tr("ไม่มีออเดอร์ที่รอจัดรอบ", "No orders are waiting to be waved.")}</EmptyState>
+          ) : (
+            <ul className="divide-y divide-silver rounded-lg border border-silver-metal bg-white">
+              {readyWaiting.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-gold-deep underline">
+                    {o.channelOrderNo}
                   </Link>
+                  <span className="text-muted">{st(o.carrier)}</span>
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
+          )}
+        </section>
+      ) : null}
 
-        {reviewWaves.length > 0 ? (
-          <section>
-            <h2 className="mb-2 text-sm font-semibold">{tr("รายการที่ควรตรวจ", "Needs review")}</h2>
-            <ul className="grid gap-2 md:grid-cols-2">
-              {reviewWaves.map((w) => {
-                const m = waveMeta(w);
+      {stage === "waiting" ? null : (
+        <section className="min-w-0 space-y-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <h2 className="text-base font-semibold">{tr("รายการรอบหยิบ", "Wave list")}</h2>
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <Select
+                className="sm:w-48"
+                value={carrier}
+                onChange={(e) => setCarrier(e.target.value as CarrierCode | "")}
+                aria-label={tr("กรองตามขนส่ง", "Filter by carrier")}
+              >
+                <option value="">{tr("ขนส่งทั้งหมด", "All carriers")}</option>
+                {CARRIERS.map((code) => (
+                  <option key={code} value={code}>
+                    {st(code)}
+                  </option>
+                ))}
+              </Select>
+              <Input
+                className="sm:w-72"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={tr("ค้นหารอบ ออเดอร์ หรือขนส่ง", "Search wave, order, or carrier")}
+                aria-label={tr("ค้นหารอบหยิบ", "Search waves")}
+              />
+            </div>
+          </div>
+
+          <Tabs
+            tabs={[
+              { key: "live" as const, label: tr("กำลังดำเนินการ", "In progress"), count: liveWaves.length },
+              { key: "review" as const, label: tr("ควรตรวจ", "Review"), count: reviewWaves.length },
+              { key: "done" as const, label: tr("เสร็จแล้ว", "Done"), count: doneWaves.length },
+              { key: "all" as const, label: tr("ทั้งหมด", "All"), count: waves.length },
+            ]}
+            value={tab}
+            onChange={(next) => {
+              setTab(next);
+              setStage(null);
+              setSelectedId(null);
+            }}
+          />
+
+          {visible.length === 0 ? (
+            <EmptyState>
+              {waves.length === 0
+                ? tr("ยังไม่มีรอบหยิบ ระบบจะสร้างเมื่อมีออเดอร์ที่ล็อกสต็อกแล้ว", "No waves yet. They appear when reserved orders are ready.")
+                : tr("ไม่พบรอบที่ตรงกับตัวกรอง", "No waves match this filter.")}
+            </EmptyState>
+          ) : (
+            <DataTable
+              columns={waveCols}
+              rows={visible}
+              rowKey={(w) => w.id}
+              onRowClick={(w) => setSelectedId(w.id)}
+              rowClassName={(w) => (selected?.id === w.id ? "bg-gold/20" : undefined)}
+            />
+          )}
+        </section>
+      )}
+
+      {selected && selectedMeta ? (
+        <section className="min-w-0 space-y-4 rounded-lg border border-silver-metal bg-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold">
+                  {tr("รายละเอียด", "Details")} {selected.name}
+                </h2>
+                <StatusPill status={selected.status} label={waveStatusLabel(selected.status)} />
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                {st(selected.strategy)}
+                {selected.carrier ? ` · ${st(selected.carrier)}` : ""}
+                {selected.cutoffAt ? ` · ${tr("ตัดรอบ", "Cutoff")} ${localHM(selected.cutoffAt)}` : ""}
+                {" · "}
+                {tr("สร้างเมื่อ", "Created")} {localDayMonthHM(selected.createdAt, lang)}
+              </p>
+              <p className="mt-2 text-sm">
+                {selected.orderIds.length} {tr("ออเดอร์", "orders")}
+                {" · "}
+                {tr("หยิบแล้ว", "Picked")} {selectedMeta.pickedOrders}/{selectedMeta.orders.length}
+                {" · "}
+                {tr("จุดหยิบเสร็จ", "Stops done")} {selectedMeta.doneStops}/{selectedMeta.tasks.length || 0}
+                {" · "}
+                {tr("ของขาด", "Shorts")} {selectedMeta.shorts.length}
+                {" · "}
+                {tr("เลยกำหนดส่ง", "Overdue")} {selectedMeta.overdue}
+                {selectedMeta.soon > 0 ? ` · ${tr("ใกล้กำหนด", "Due soon")} ${selectedMeta.soon}` : ""}
+              </p>
+              {routeNow !== null && routeByOrder !== null ? (
+                <p className="mt-1 text-sm text-muted">
+                  {tr(
+                    `เส้นทางหยิบรวมยาว ${routeNow} ถ้าหยิบแยกตามออเดอร์จะยาว ${routeByOrder}`,
+                    `Batched route length is ${routeNow}; picking each order separately would be ${routeByOrder}.`,
+                  )}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              {selected.carrier ? <CarrierLogo code={selected.carrier} size={40} /> : null}
+              <button
+                type="button"
+                className="min-h-11 rounded-control border border-ink px-3 text-sm font-semibold"
+                onClick={() => setSelectedId(null)}
+              >
+                {tr("ปิดรายละเอียด", "Close details")}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">{tr("ออเดอร์ในรอบนี้", "Orders in this wave")}</h3>
+            <ul className="divide-y divide-silver rounded-lg border border-silver-metal">
+              {lists.map(({ order, lines, totalQty }) => {
+                const u = shipUrgency(order, now);
                 return (
-                  <li key={w.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTab("all");
-                        setSelectedId(w.id);
-                      }}
-                      className="flex w-full items-start justify-between gap-3 rounded-lg border border-silver-metal bg-white px-3 py-3 text-left hover:border-ink"
-                    >
-                      <span>
-                        <span className="font-semibold">{w.name}</span>
-                        <span className="mt-1 block text-xs text-muted">
-                          {m.shorts.length > 0 ? `${tr("ของขาด", "Short")} ${m.shorts.length} · ` : ""}
-                          {m.overdue > 0 ? `${tr("เลยกำหนด", "Overdue")} ${m.overdue} · ` : ""}
-                          {w.status === "draft" ? tr("ยังเป็นร่าง", "Still draft") : st(w.status)}
-                        </span>
-                      </span>
-                      <StatusPill status={w.status} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiTile
-            label={tr("กำลังดำเนินการ", "In progress")}
-            value={liveWaves.length}
-            pressed={tab === "live"}
-            onClick={() => setTab("live")}
-          />
-          <KpiTile
-            label={tr("ควรตรวจ", "Review")}
-            value={reviewWaves.length}
-            alert
-            pressed={tab === "review"}
-            onClick={() => setTab("review")}
-          />
-          <KpiTile
-            label={tr("เสร็จแล้ว", "Done")}
-            value={doneWaves.length}
-            pressed={tab === "done"}
-            onClick={() => setTab("done")}
-          />
-          <KpiTile label={tr("ทั้งหมด", "All")} value={waves.length} pressed={tab === "all"} onClick={() => setTab("all")} />
-        </div>
-
-        <Tabs
-          tabs={[
-            { key: "live" as const, label: tr("กำลังดำเนินการ", "In progress"), count: liveWaves.length },
-            { key: "review" as const, label: tr("ควรตรวจ", "Review"), count: reviewWaves.length },
-            { key: "done" as const, label: tr("เสร็จแล้ว", "Done"), count: doneWaves.length },
-            { key: "all" as const, label: tr("ทั้งหมด", "All"), count: waves.length },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-
-        <Input
-          className="max-w-md"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={tr("ค้นหารอบ ออเดอร์ หรือขนส่ง", "Search wave, order, or carrier")}
-          aria-label={tr("ค้นหารอบหยิบ", "Search waves")}
-        />
-
-        {visible.length === 0 ? (
-          <EmptyState>
-            {waves.length === 0
-              ? tr("ยังไม่มีรอบหยิบ — ระบบจะสร้างเมื่อมีออเดอร์ที่ล็อกสต็อกแล้ว", "No waves yet — they appear when reserved orders are ready.")
-              : tr("ไม่พบรอบที่ตรงกับตัวกรอง", "No waves match this filter.")}
-          </EmptyState>
-        ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-            <ul className="min-w-0 space-y-2">
-              {visible.map((w) => {
-                const m = waveMeta(w);
-                const active = selected?.id === w.id;
-                return (
-                  <li key={w.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(w.id)}
-                      className={`w-full min-w-0 rounded-lg border px-3 py-3 text-left ${
-                        active ? "border-ink bg-gold/10" : "border-silver-metal bg-white hover:border-ink"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold">{w.name}</div>
-                          <div className="text-xs text-muted">
-                            {st(w.strategy)}
-                            {w.carrier ? ` · ${st(w.carrier)}` : ""} · {w.orderIds.length} {tr("ออเดอร์", "orders")}
-                          </div>
-                        </div>
-                        <StatusPill status={w.status} />
-                      </div>
-                      <div className="mt-2">
-                        <ProgressBar value={m.doneStops} max={Math.max(m.tasks.length, 1)} />
-                        <div className="mt-1 flex justify-between text-xs tabular-nums text-muted">
-                          <span>
-                            {m.doneStops}/{m.tasks.length || 0} {tr("จุดหยิบ", "stops")}
-                          </span>
-                          <span>
-                            {m.pickedOrders}/{m.orders.length} {tr("ออเดอร์", "orders")}
-                          </span>
+                  <li key={order.id} className="px-3 py-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <Link href={`/admin/orders/${order.id}`} className="font-mono text-sm font-semibold text-gold-deep underline">
+                          {order.channelOrderNo}
+                        </Link>
+                        <div className="text-xs text-muted">
+                          {order.buyerName} · {st(order.channel)} · {lines.length} {tr("รายการ", "lines")} · {totalQty}{" "}
+                          {tr("ชิ้น", "pcs")}
                         </div>
                       </div>
-                      {m.needsReview ? (
-                        <div className="mt-2">
-                          <Badge tone="outline" icon="!">
-                            {tr("ควรตรวจ", "Review")}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {u.level === "overdue" ? (
+                          <Badge tone="danger" icon="⚠">
+                            {tr(`เกิน ${formatDuration(u.minutes, tr)}`, `${formatDuration(u.minutes, tr)} late`)}
                           </Badge>
-                        </div>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {selected && selectedMeta ? (
-              <section className="min-w-0 space-y-4 rounded-lg border border-silver-metal bg-white p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-bold">{selected.name}</h2>
-                      <StatusPill status={selected.status} />
+                        ) : u.level === "soon" ? (
+                          <Badge tone="accent" icon="◔">
+                            {tr(`เหลือ ${formatDuration(u.minutes, tr)}`, `${formatDuration(u.minutes, tr)} left`)}
+                          </Badge>
+                        ) : null}
+                        <StatusPill status={order.status} />
+                      </div>
                     </div>
-                    <p className="mt-1 text-sm text-muted">
-                      {st(selected.strategy)}
-                      {selected.carrier ? ` · ${st(selected.carrier)}` : ""}
-                      {selected.cutoffAt ? ` · cut-off ${localHM(selected.cutoffAt)}` : ""}
-                      {" · "}
-                      {tr("สร้างเมื่อ", "Created")} {localDayMonthHM(selected.createdAt, lang)}
-                    </p>
-                  </div>
-                  {selected.carrier ? <CarrierLogo code={selected.carrier} size={40} /> : null}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <KpiTile label={tr("ออเดอร์", "Orders")} value={selected.orderIds.length} />
-                  <KpiTile
-                    label={tr("จุดหยิบเสร็จ", "Stops done")}
-                    value={`${selectedMeta.doneStops}/${selectedMeta.tasks.length || 0}`}
-                  />
-                  <KpiTile label={tr("ของขาด", "Shorts")} value={selectedMeta.shorts.length} alert />
-                  <KpiTile label={tr("เลยกำหนดส่ง", "Overdue")} value={selectedMeta.overdue} alert />
-                </div>
-
-                {selected.status !== "draft" && selectedMeta.tasks.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 text-sm">
-                    <Badge tone="neutral">
-                      {tr("ระยะเดินตามเส้นทาง", "Route distance")}{" "}
-                      {routeDistance(selectedMeta.tasks.map((t) => seqOf(t.binId)))}
-                    </Badge>
-                    <Badge tone="dashed">
-                      {tr("ถ้าหยิบตามลำดับออเดอร์", "if picked in order sequence")}{" "}
-                      {routeDistance(
-                        data.allocations
-                          .filter((a) => selected.orderIds.includes(a.orderId) && a.status !== "cancelled")
-                          .map((a) => seqOf(a.binId)),
-                      )}
-                    </Badge>
-                  </div>
-                ) : null}
-
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold">{tr("ออเดอร์ในรอบนี้", "Orders in this wave")}</h3>
-                  <ul className="divide-y divide-silver rounded-lg border border-silver-metal">
-                    {lists.map(({ order, lines, totalQty }) => {
-                      const u = shipUrgency(order, now);
-                      return (
-                        <li key={order.id} className="px-3 py-3">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                              <Link href={`/admin/orders/${order.id}`} className="font-mono text-sm font-semibold text-gold-deep underline">
-                                {order.channelOrderNo}
-                              </Link>
-                              <div className="text-xs text-muted">
-                                {order.buyerName} · {st(order.channel)} · {lines.length} {tr("รายการ", "lines")} · {totalQty}{" "}
-                                {tr("ชิ้น", "pcs")}
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              {u.level === "overdue" ? (
-                                <Badge tone="danger" icon="⚠">
-                                  {tr(`เกิน ${formatDuration(u.minutes, tr)}`, `${formatDuration(u.minutes, tr)} late`)}
-                                </Badge>
-                              ) : u.level === "soon" ? (
-                                <Badge tone="accent" icon="◔">
-                                  {tr(`เหลือ ${formatDuration(u.minutes, tr)}`, `${formatDuration(u.minutes, tr)} left`)}
-                                </Badge>
-                              ) : null}
-                              <StatusPill status={order.status} />
-                            </div>
-                          </div>
-                          <ul className="mt-2 space-y-1">
-                            {lines.map((ln) => (
-                              <li key={`${ln.skuId}|${ln.binId ?? ""}`} className="flex items-start justify-between gap-2 text-sm">
-                                <span>
-                                  <span className="font-mono text-xs font-bold text-gold-deep">
-                                    {ln.binPath ?? tr("ยังไม่ระบุตำแหน่ง", "Location pending")}
-                                  </span>
-                                  <span className="ml-2">{ln.label}</span>
-                                </span>
-                                <span className="tabular-nums font-semibold">×{ln.qty}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-
-                {selectedMeta.shorts.length > 0 ? (
-                  <div className="rounded-lg border border-danger/40 bg-danger/5 p-3">
-                    <h3 className="mb-2 text-sm font-semibold">{tr("จุดที่ของขาด", "Short pick stops")}</h3>
-                    <ul className="space-y-1 text-sm">
-                      {selectedMeta.shorts.map((t) => (
-                        <li key={t.id}>
-                          <span className="font-mono text-xs">{data.bins.find((b) => b.id === t.binId)?.path}</span>
-                          {" · "}
-                          {skuLabel(data.skus.find((k) => k.id === t.skuId), lang)}
-                          {t.shortReason ? ` — ${t.shortReason}` : ""}
+                    <ul className="mt-2 space-y-1">
+                      {lines.map((ln) => (
+                        <li key={`${ln.skuId}|${ln.binId ?? ""}`} className="flex items-start justify-between gap-2 text-sm">
+                          <span>
+                            <span className="font-mono text-xs font-bold text-gold-deep">
+                              {ln.binPath ?? tr("ยังไม่ระบุตำแหน่ง", "Location pending")}
+                            </span>
+                            <span className="ml-2">{ln.label}</span>
+                          </span>
+                          <span className="font-semibold tabular-nums">×{ln.qty}</span>
                         </li>
                       ))}
                     </ul>
-                  </div>
-                ) : null}
-
-                {selected.status !== "draft" ? (
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold">{tr("จุดหยิบรวมตามสินค้า", "Batched pick stops")}</h3>
-                    <DataTable dense columns={taskCols} rows={selectedMeta.tasks} rowKey={(t) => t.id} empty={tr("ยังไม่มีจุดหยิบ", "No pick stops")} />
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        )}
-      </div>
+
+          {selectedMeta.shorts.length > 0 ? (
+            <div className="rounded-lg border border-danger/40 bg-danger/5 p-3">
+              <h3 className="mb-2 text-sm font-semibold">{tr("จุดที่ของขาด", "Short pick stops")}</h3>
+              <ul className="space-y-1 text-sm">
+                {selectedMeta.shorts.map((t) => (
+                  <li key={t.id}>
+                    <span className="font-mono text-xs">{data.bins.find((b) => b.id === t.binId)?.path}</span>
+                    {" · "}
+                    {skuLabel(data.skus.find((k) => k.id === t.skuId), lang)}
+                    {t.shortReason ? ` — ${t.shortReason}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {selected.status !== "draft" ? (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">{tr("ลำดับจุดหยิบของพนักงาน", "Picker stop order")}</h3>
+              <DataTable
+                dense
+                columns={taskCols}
+                rows={selectedMeta.tasks}
+                rowKey={(t) => t.id}
+                empty={tr("ยังไม่มีจุดหยิบ", "No pick stops")}
+              />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -70,21 +70,21 @@ export function PdaPickList() {
             ({ order }) => order.status !== "in_wave" && order.status !== "picking",
           ).length;
           return (
-            <li key={w.id} className="rounded-lg border-2 border-silver-metal/40">
+            <li key={w.id}>
               <Link
                 href={`/staff/pick/${w.id}`}
-                className={`block min-h-14 border-l-8 py-4 pl-3.5 pr-3 hover:bg-white/5 ${
-                  finished ? "border-gold/50 bg-gold/10" : "border-gold"
+                className={`block min-h-14 rounded-lg border-2 border-l-8 py-3.5 pl-3.5 pr-3 hover:bg-white/5 ${
+                  finished
+                    ? "border-silver-metal/70 border-l-gold/50 bg-gold/10"
+                    : w.status === "picking"
+                      ? "border-silver-metal border-l-gold bg-gold/10"
+                      : "border-silver-metal border-l-gold bg-white"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-lg font-bold leading-snug text-ink">
-                      {finished ? (
-                        <span aria-hidden className="text-gold-deep">
-                          ✓
-                        </span>
-                      ) : null}
+                      {finished ? <span aria-hidden>✓</span> : null}
                       {w.name}
                     </div>
                     <div className="mt-0.5 text-sm text-muted">
@@ -99,25 +99,21 @@ export function PdaPickList() {
                     {finished ? tr("หยิบครบแล้ว", "Picked") : <StatusPill status={w.status} />}
                   </span>
                 </div>
-                <ul className="mt-3 space-y-3">
+
+                {/* Orders as rows — no nested cards */}
+                <ul className="mt-3 divide-y divide-silver-metal/40 border-y border-silver-metal/40">
                   {lists.slice(0, 3).map(({ order, lines, totalQty }) => {
                     const orderDone = order.status !== "in_wave" && order.status !== "picking";
                     return (
                       <li
                         key={order.id}
-                        className={`flex items-center justify-between gap-3 rounded-control border px-3 py-3 ${
-                          orderDone
-                            ? "border-gold/40 bg-gold/10"
-                            : "border-silver-metal/50 bg-white"
-                        }`}
+                        className="flex items-center justify-between gap-3 py-2.5"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <span
                             aria-hidden
-                            className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                              orderDone
-                                ? "bg-gold text-ink"
-                                : "border border-silver-metal/60 text-muted"
+                            className={`w-4 shrink-0 text-center text-sm font-bold ${
+                              orderDone ? "text-gold-deep" : "text-muted"
                             }`}
                           >
                             {orderDone ? "✓" : "○"}
@@ -130,21 +126,19 @@ export function PdaPickList() {
                           </span>
                         </span>
                         <span className="shrink-0 text-right text-sm tabular-nums text-muted">
-                          <span className="block font-medium text-ink">
-                            {lines.length} {tr("รายการ", "lines")}
-                          </span>
-                          <span className="block text-xs">×{totalQty}</span>
+                          {lines.length} {tr("รายการ", "lines")} · ×{totalQty}
                         </span>
                       </li>
                     );
                   })}
                   {lists.length > 3 ? (
-                    <li className="px-1 text-xs font-medium text-muted">
+                    <li className="py-2 text-xs font-medium text-muted">
                       +{lists.length - 3} {tr("ออเดอร์", "orders")}
                     </li>
                   ) : null}
                 </ul>
-                <div className="mt-2 mb-1 flex justify-between gap-2 text-sm tabular-nums">
+
+                <div className="mt-3 mb-1 flex justify-between gap-2 text-sm tabular-nums">
                   <span>
                     {done} / {tasks.length} {tr("จุดหยิบ", "stops")}
                   </span>

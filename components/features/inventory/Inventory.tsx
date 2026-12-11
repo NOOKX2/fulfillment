@@ -72,7 +72,7 @@ export function Inventory() {
     { key: "alloc", header: tr("จัดสรรแล้ว", "Allocated"), align: "right", cell: ({ sum }) => num(sum.allocated) },
     {
       key: "atp",
-      header: "ATP",
+      header: tr("ขายได้อีก", "Can still sell"),
       align: "right",
       cell: ({ sum }) => (
         <span className="inline-flex items-center gap-2">
@@ -114,8 +114,8 @@ export function Inventory() {
       <PageHeader
         title={tr("สต็อกคงคลัง", "Inventory")}
         subtitle={tr(
-          "ATP = ยอดขายได้ในช่องหยิบ ลบยอดที่จัดสรรและล็อกไว้ ไม่นับสินค้ากักกัน/พัก/ใกล้หมดอายุ",
-          "ATP = sellable stock in pickable bins minus allocations and active reservations. Quarantine, hold and near-expiry lots are excluded.",
+          "ขายได้อีก คือจำนวนที่ยังรับออเดอร์ใหม่ได้ นับเฉพาะของในช่องหยิบ หักของที่ล็อกไว้และจัดสรรแล้ว และไม่นับของพัก ของกักกัน และของใกล้หมดอายุ",
+          "Can still sell is how many units a new order can take. It counts stock in pick bins, minus reserved and allocated units, and leaves out hold, quarantine, and near-expiry lots.",
         )}
       />
       <Card className="mb-4 flex flex-wrap items-end gap-3">
